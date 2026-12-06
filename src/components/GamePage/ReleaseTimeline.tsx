@@ -1,5 +1,6 @@
 'use client'
 
+import { tz } from '@date-fns/tz'
 import { format } from 'date-fns'
 import { useCallback, useMemo } from 'react'
 
@@ -49,6 +50,10 @@ type TimelineEvent = {
 	sortDate: Date | null
 }
 
+// Release dates are calendar dates stored as UTC midnight. Formatting them in
+// UTC keeps the server and the browser on the same day.
+const IN_UTC = { in: tz('UTC') }
+
 type DateGroup = {
 	displayDate: string
 	dateTime: string
@@ -56,7 +61,7 @@ type DateGroup = {
 	events: TimelineEvent[]
 }
 
-function formatDisplayDate(
+export function formatDisplayDate(
 	releasedAt: string | undefined,
 	releasedAtFormat: string | undefined,
 ): string {
@@ -68,16 +73,16 @@ function formatDisplayDate(
 
 	switch (releasedAtFormat) {
 		case 'YYYY-MM-DD':
-			return format(date, 'MMMM d, yyyy')
+			return format(date, 'MMMM d, yyyy', IN_UTC)
 		case 'YYYY-MM':
-			return format(date, 'MMMM yyyy')
+			return format(date, 'MMMM yyyy', IN_UTC)
 		case 'YYYY-Q1':
 		case 'YYYY-Q2':
 		case 'YYYY-Q3':
 		case 'YYYY-Q4':
-			return `${releasedAtFormat.slice(-2)} ${date.getFullYear()}`
+			return `${releasedAtFormat.slice(-2)} ${date.getUTCFullYear()}`
 		case 'YYYY':
-			return `${date.getFullYear()}`
+			return `${date.getUTCFullYear()}`
 		default:
 			return releasedAt
 	}
