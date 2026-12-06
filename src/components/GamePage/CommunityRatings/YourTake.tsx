@@ -13,15 +13,14 @@ import { IsNotSentence } from '@/components/GamePage/CommunityRatings/IsNotSente
 import { cn } from '@/lib/utils'
 import {
 	buildIsNotSubject,
-	cleanAdjective,
 	getViewerOpinions,
 	type IsNotTag,
 	pickOwnReview,
 	type PromptSummary,
 	putIsNotReview,
 	putRatings,
-	renameTag,
-	upsertTag,
+	slotsToTags,
+	withTrailingSlot,
 	ScopeError,
 } from '@/helpers/communityRatings'
 
@@ -39,14 +38,6 @@ type Props = Readonly<{
 	onScopeError: () => void
 }>
 
-const EMPTY_DRAFT: IsNotTag = { adjective: '', direction: 1 }
-
-/** The tags plus the draft, if the draft is a usable adjective. */
-function withDraft(tags: IsNotTag[], draft: IsNotTag) {
-	const adjective = cleanAdjective(draft.adjective)
-	return adjective ? upsertTag(tags, adjective, draft.direction) : tags
-}
-
 function sameTags(a: IsNotTag[], b: IsNotTag[]) {
 	return a.length === b.length
 		&& a.every((tag, i) => tag.adjective === b[i].adjective && tag.direction === b[i].direction)
@@ -61,8 +52,7 @@ export function YourTake(props: Props) {
 	const [savingPrompt, setSavingPrompt] = useState<string | null>(null)
 
 	const [savedTags, setSavedTags] = useState<IsNotTag[]>([])
-	const [tags, setTags] = useState<IsNotTag[]>([])
-	const [draft, setDraft] = useState<IsNotTag>(EMPTY_DRAFT)
+	const [slots, setSlots] = useState<IsNotTag[]>(() => withTrailingSlot([]))
 	const [savingTags, setSavingTags] = useState(false)
 
 	useEffect(() => {
@@ -73,7 +63,7 @@ export function YourTake(props: Props) {
 				setRatings(Object.fromEntries(opinions.ratings.map((r) => [r.prompt, r.value])))
 				const own = pickOwnReview(opinions.isNotReviews)?.tags ?? []
 				setSavedTags(own)
-				setTags(own)
+				setSlots(withTrailingSlot(own))
 			})
 			.catch(() => {
 				// Nothing to prefill; the form still works.
@@ -102,20 +92,14 @@ export function YourTake(props: Props) {
 		}
 	}, [game.uri, onSaved, onScopeError, ratings])
 
-	const handleCommit = useCallback(() => {
-		setTags((current) => withDraft(current, draft))
-		setDraft(EMPTY_DRAFT)
-	}, [draft])
-
 	const handleSaveTags = useCallback(async () => {
 		setSavingTags(true)
 		try {
-			const next = withDraft(tags, draft)
+			const next = slotsToTags(slots)
 			const subject = await buildIsNotSubject(game)
 			await putIsNotReview(subject, next)
-			setTags(next)
+			setSlots(withTrailingSlot(next))
 			setSavedTags(next)
-			setDraft(EMPTY_DRAFT)
 			onSaved()
 		} catch (error) {
 			if (error instanceof ScopeError) onScopeError()
@@ -123,9 +107,9 @@ export function YourTake(props: Props) {
 		} finally {
 			setSavingTags(false)
 		}
-	}, [draft, game, onSaved, onScopeError, tags])
+	}, [game, onSaved, onScopeError, slots])
 
-	const dirty = !sameTags(withDraft(tags, draft), savedTags)
+	const dirty = !sameTags(slotsToTags(slots), savedTags)
 
 	return (
 		<div className={'flex flex-col gap-5'}>
@@ -159,14 +143,9 @@ export function YourTake(props: Props) {
 
 				<IsNotSentence
 					name={game.name}
-					tags={tags}
-					draft={draft}
+					slots={slots}
 					disabled={!loaded || savingTags}
-					onDirectionChange={(index, direction) => setTags((current) => current.map((tag, i) => (i === index ? { ...tag, direction } : tag)))}
-					onRename={(index, adjective) => setTags((current) => renameTag(current, index, adjective))}
-					onRemove={(index) => setTags((current) => current.filter((_, i) => i !== index))}
-					onDraftChange={setDraft}
-					onCommit={handleCommit}
+					onChange={setSlots}
 					onSubmit={() => {
 						if (dirty) handleSaveTags()
 					}}

@@ -181,7 +181,7 @@ describe('CommunityRatings', () => {
 		signIn(FULL_SCOPES)
 		render(<CommunityRatings game={GAME} initialScore={{ ...SCORE, prompts: [] }} initialAdjectives={ADJECTIVES} />)
 		expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()
-		expect(await screen.findByRole('textbox', { name: 'Celeste is' })).toBeInTheDocument()
+		expect(await screen.findAllByRole('textbox', { name: 'Celeste is' })).toHaveLength(1)
 		expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 	})
 
@@ -205,21 +205,29 @@ describe('CommunityRatings', () => {
 		expect(api.putRatings).toHaveBeenLastCalledWith(GAME.uri, [{ prompt: OVERALL, value: null }])
 	})
 
-	it('builds the review as a sentence and saves it', async () => {
+	it('starts with one empty slot, grows as you type, and saves only filled slots', async () => {
+		api.getViewerOpinions.mockResolvedValue({ ratings: [], isNotReviews: [] })
 		signIn(FULL_SCOPES)
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
-		const draft = await screen.findByRole('textbox', { name: 'Celeste is' })
-		await waitFor(() => expect(draft).not.toBeDisabled())
+		const first = (await screen.findAllByRole('textbox', { name: 'Celeste is' }))[0]
+		await waitFor(() => expect(first).not.toBeDisabled())
+		expect(screen.getAllByRole('textbox')).toHaveLength(1)
 
-		fireEvent.change(draft, { target: { value: 'cozy' } })
-		fireEvent.keyDown(draft, { key: 'Enter' })
-		expect(screen.getByRole('textbox', { name: 'Celeste is' })).toHaveValue('')
-		expect(screen.getByRole('textbox', { name: 'Edit cozy' })).toHaveValue('cozy')
+		fireEvent.change(first, { target: { value: 'c' } })
+		expect(screen.getAllByRole('textbox')).toHaveLength(2)
+		fireEvent.change(first, { target: { value: 'cozy' } })
+		expect(screen.getAllByRole('textbox')).toHaveLength(2)
 
-		fireEvent.change(screen.getByRole('combobox', { name: 'How much' }), { target: { value: '-1' } })
-		fireEvent.change(screen.getByRole('textbox', { name: 'Celeste is not' }), { target: { value: 'long' } })
+		const second = screen.getAllByRole('textbox')[1]
+		fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '-1' } })
+		fireEvent.change(second, { target: { value: 'long' } })
+		expect(screen.getAllByRole('textbox')).toHaveLength(3)
 
-		// The unsaved draft is saved too.
+		// Emptying it again drops the extra trailing slot.
+		fireEvent.change(second, { target: { value: '' } })
+		expect(screen.getAllByRole('textbox')).toHaveLength(2)
+		fireEvent.change(second, { target: { value: 'long' } })
+
 		await act(async () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 		})
@@ -230,6 +238,7 @@ describe('CommunityRatings', () => {
 			[{ adjective: 'cozy', direction: 1 }, { adjective: 'long', direction: -1 }],
 		)
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument())
+		expect(screen.getAllByRole('textbox')).toHaveLength(3)
 	})
 
 	it('edits, reweights and removes adjectives from a saved review', async () => {
@@ -244,9 +253,9 @@ describe('CommunityRatings', () => {
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
 
 		const cozy = await screen.findByDisplayValue('cozy')
-		fireEvent.change(screen.getByRole('combobox', { name: 'How much Celeste is cozy' }), { target: { value: '2' } })
+		await waitFor(() => expect(cozy).not.toBeDisabled())
+		fireEvent.change(screen.getAllByRole('combobox', { name: 'How much' })[0], { target: { value: '2' } })
 		fireEvent.change(cozy, { target: { value: 'snug' } })
-		fireEvent.blur(cozy)
 		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
 
 		await act(async () => {

@@ -24,7 +24,9 @@ import {
 	pickOwnReview,
 	putIsNotReview,
 	putRatings,
-	renameTag,
+	dropEmptySlots,
+	slotsToTags,
+	withTrailingSlot,
 	ScopeError,
 	upsertTag,
 } from '@/helpers/communityRatings'
@@ -103,11 +105,26 @@ describe('is/not adjectives', () => {
 		])
 	})
 
-	it('renames a tag, dropping it when cleared or when it duplicates another', () => {
-		const tags = [{ adjective: 'cozy', direction: 1 as const }, { adjective: 'long', direction: -1 as const }]
-		expect(renameTag(tags, 1, ' short ')).toEqual([tags[0], { adjective: 'short', direction: -1 }])
-		expect(renameTag(tags, 1, '')).toEqual([tags[0]])
-		expect(renameTag(tags, 1, 'COZY')).toEqual([tags[0]])
+	it('keeps exactly one empty slot at the end of the sentence', () => {
+		const empty = { adjective: '', direction: 1 as const }
+		expect(withTrailingSlot([])).toEqual([empty])
+		// The first character grows a new empty slot.
+		expect(withTrailingSlot([{ adjective: 'c', direction: 1 }])).toEqual([{ adjective: 'c', direction: 1 }, empty])
+		// Emptying the last filled slot makes it the empty one again.
+		expect(withTrailingSlot([{ adjective: 'cozy', direction: 1 }, { adjective: '', direction: -1 }, empty]))
+			.toEqual([{ adjective: 'cozy', direction: 1 }, { adjective: '', direction: -1 }])
+		expect(dropEmptySlots([{ adjective: '', direction: 2 }, { adjective: 'cozy', direction: 1 }, empty]))
+			.toEqual([{ adjective: 'cozy', direction: 1 }, empty])
+	})
+
+	it('saves only filled slots, cleaned and de-duplicated', () => {
+		expect(slotsToTags([
+			{ adjective: ' cozy ', direction: 1 },
+			{ adjective: '', direction: 2 },
+			{ adjective: 'COZY', direction: -1 },
+			{ adjective: 'long', direction: -1 },
+			{ adjective: '', direction: 1 },
+		])).toEqual([{ adjective: 'cozy', direction: -1 }, { adjective: 'long', direction: -1 }])
 	})
 
 	it('edits the English review, or one without a locale', () => {

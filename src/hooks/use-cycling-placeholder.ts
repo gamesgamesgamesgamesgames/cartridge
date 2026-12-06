@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 // Local imports
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 
-export const PLACEHOLDER_INTERVAL_MS = 2200
+export const PLACEHOLDER_INTERVAL_MS = 2000
 
 /**
  * One word from `words`, moving to the next every PLACEHOLDER_INTERVAL_MS.

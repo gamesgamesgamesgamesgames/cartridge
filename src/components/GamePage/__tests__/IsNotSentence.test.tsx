@@ -9,7 +9,7 @@ import { IsNotSentence } from '@/components/GamePage/CommunityRatings/IsNotSente
 import { GAME_ADJECTIVES } from '@/constants/GAME_ADJECTIVES'
 import { ADJECTIVE_MAX_CHARS } from '@/constants/COMMUNITY_RATINGS'
 import { PLACEHOLDER_INTERVAL_MS } from '@/hooks/use-cycling-placeholder'
-import { type IsNotTag } from '@/helpers/communityRatings'
+import { type IsNotTag, withTrailingSlot } from '@/helpers/communityRatings'
 
 const realMatchMedia = window.matchMedia
 
@@ -22,24 +22,15 @@ function mockReducedMotion(reduce: boolean) {
 	})) as unknown as typeof window.matchMedia
 }
 
-function renderSentence(draft: IsNotTag = { adjective: '', direction: 1 }) {
+const TAGS: IsNotTag[] = [{ adjective: 'witty', direction: 1 }, { adjective: 'clever', direction: 2 }]
+
+function renderSentence(slots: IsNotTag[] = withTrailingSlot(TAGS)) {
 	const noop = vi.fn()
-	return render(
-		<IsNotSentence
-			name={'Portal 2'}
-			tags={[{ adjective: 'witty', direction: 1 }, { adjective: 'clever', direction: 2 }]}
-			draft={draft}
-			onDirectionChange={noop}
-			onRename={noop}
-			onRemove={noop}
-			onDraftChange={noop}
-			onCommit={noop}
-			onSubmit={noop}
-		/>,
-	)
+	return render(<IsNotSentence name={'Portal 2'} slots={slots} onChange={noop} onSubmit={noop} />)
 }
 
-const hint = () => screen.getByTestId('adjective-hint').textContent?.replace('​', '')
+const lastHint = () => screen.getAllByTestId('adjective-hint').at(-1)!
+const hint = () => lastHint().textContent?.replace('\u200b', '')
 
 beforeEach(() => {
 	vi.useFakeTimers()
@@ -65,8 +56,8 @@ describe('GAME_ADJECTIVES', () => {
 describe('IsNotSentence', () => {
 	it('reads as one sentence, with the direction words in order', () => {
 		const { container } = renderSentence()
-		expect(container.querySelector('p')?.textContent).toMatch(/^Portal 2 .*witty.*, .*clever.* and /u)
-		const options = Array.from(screen.getByRole('combobox', { name: 'How much' }).querySelectorAll('option'))
+		expect(container.querySelector('p')?.textContent).toMatch(/^Portal 2 .*witty.*, .*clever.*, and /u)
+		const options = Array.from(screen.getAllByRole('combobox', { name: 'How much' }).at(-1)!.querySelectorAll('option'))
 		expect(options.map((o) => [o.textContent, o.value])).toEqual([
 			['really is', '2'],
 			['is', '1'],
@@ -76,11 +67,25 @@ describe('IsNotSentence', () => {
 		])
 	})
 
+	it('starts a new review with one empty slot', () => {
+		renderSentence(withTrailingSlot([]))
+		expect(screen.getAllByRole('textbox')).toHaveLength(1)
+		expect(screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!).toHaveValue('')
+		expect(screen.getAllByTestId('adjective-hint')).toHaveLength(1)
+	})
+
+	it('draws no underline under the direction words', () => {
+		renderSentence()
+		for (const select of screen.getAllByTestId('direction')) {
+			expect(select.parentElement?.className).not.toMatch(/border-b|underline/u)
+		}
+	})
+
 	it('names the draft field by its sentence, not by the cycling hint', () => {
 		renderSentence()
-		const input = screen.getByRole('textbox', { name: 'Portal 2 is' })
+		const input = screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!
 		expect(input).not.toHaveAttribute('placeholder')
-		expect(screen.getByTestId('adjective-hint')).toHaveAttribute('aria-hidden', 'true')
+		expect(lastHint()).toHaveAttribute('aria-hidden', 'true')
 	})
 
 	it('cycles the hint, and stops while the field is focused', () => {
@@ -89,17 +94,17 @@ describe('IsNotSentence', () => {
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS))
 		expect(hint()).toBe(GAME_ADJECTIVES[1])
 
-		fireEvent.focus(screen.getByRole('textbox', { name: 'Portal 2 is' }))
+		fireEvent.focus(screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!)
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS * 3))
 		expect(hint()).toBe(GAME_ADJECTIVES[1])
 
-		fireEvent.blur(screen.getByRole('textbox', { name: 'Portal 2 is' }))
+		fireEvent.blur(screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!)
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS))
 		expect(hint()).toBe(GAME_ADJECTIVES[2])
 	})
 
 	it('stops cycling once the field has text', () => {
-		renderSentence({ adjective: 'tense', direction: 1 })
+		renderSentence([{ adjective: 'tense', direction: 1 }])
 		const before = screen.getByTestId('adjective-hint').className
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS * 3))
 		expect(screen.getByTestId('adjective-hint').textContent).toContain('tense')

@@ -2,12 +2,7 @@
 
 // Module imports
 import { X } from 'lucide-react'
-import {
-	Fragment,
-	type KeyboardEvent,
-	type ReactNode,
-	useState,
-} from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useState } from 'react'
 
 // Local imports
 import { cn } from '@/lib/utils'
@@ -18,21 +13,18 @@ import {
 	type Direction,
 	DIRECTIONS,
 	directionLabel,
+	dropEmptySlots,
 	type IsNotTag,
+	withTrailingSlot,
 } from '@/helpers/communityRatings'
 
 type Props = Readonly<{
 	name: string
-	tags: IsNotTag[]
-	draft: IsNotTag
+	/** Filled slots, then exactly one empty one (see withTrailingSlot). */
+	slots: IsNotTag[]
 	disabled?: boolean
-	onDirectionChange: (index: number, direction: Direction) => void
-	onRename: (index: number, adjective: string) => void
-	onRemove: (index: number) => void
-	onDraftChange: (draft: IsNotTag) => void
-	/** Add the draft to the tags. */
-	onCommit: () => void
-	/** Enter on an empty draft: save the review. */
+	onChange: (slots: IsNotTag[]) => void
+	/** Enter in an empty slot: save the review. */
 	onSubmit: () => void
 }>
 
@@ -43,14 +35,17 @@ type Props = Readonly<{
  */
 function InlineSlot(props: Readonly<{ text: string; hint?: string; className?: string; children: ReactNode }>) {
 	const { text, hint, className, children } = props
+	const showHint = !text && hint !== undefined
 	return (
 		<span className={cn('relative inline-grid max-w-full align-baseline', className)}>
 			<span
+				// A new key per hint word replays the fade, so the change is seen.
+				key={showHint ? hint : 'text'}
 				aria-hidden={'true'}
 				data-testid={hint === undefined ? undefined : 'adjective-hint'}
 				className={cn(
 					'col-start-1 row-start-1 whitespace-pre',
-					text ? 'invisible' : 'text-muted-foreground',
+					showHint ? 'text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500' : 'invisible',
 				)}>
 				{text || hint}
 				{'​'}
@@ -66,18 +61,18 @@ const FIELD = 'absolute inset-0 size-full min-w-0 border-0 bg-transparent p-0 [f
 function DirectionSelect(props: Readonly<{
 	value: Direction
 	label: string
-	soft?: boolean
 	disabled?: boolean
 	onChange: (direction: Direction) => void
 }>) {
-	const { value, label, soft, disabled, onChange } = props
+	const { value, label, disabled, onChange } = props
 	return (
 		<InlineSlot
 			text={directionLabel(value)}
-			className={cn('border-b border-dotted font-medium focus-within:border-solid', soft ? 'border-muted-foreground text-muted-foreground' : 'border-foreground/60')}>
+			className={'rounded-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'}>
 			<select
 				aria-label={label}
-				className={cn(FIELD, 'cursor-pointer appearance-none')}
+				className={cn(FIELD, 'cursor-pointer appearance-none hover:text-muted-foreground')}
+				data-testid={'direction'}
 				disabled={disabled}
 				value={value}
 				onChange={(event) => onChange(Number(event.target.value) as Direction)}>
@@ -89,85 +84,38 @@ function DirectionSelect(props: Readonly<{
 	)
 }
 
-// Inputs don't draw text-decoration, so the slot draws the underline.
-const ADJECTIVE_SLOT = 'border-b border-foreground font-semibold focus-within:border-b-2'
-
-/** An adjective already in the sentence. Edits apply when the field is left. */
-function SavedAdjective(props: Readonly<{
-	tag: IsNotTag
-	label: string
-	disabled?: boolean
-	onRename: (adjective: string) => void
-	onRemove: () => void
-}>) {
-	const { tag, label, disabled, onRename, onRemove } = props
-	const [text, setText] = useState(tag.adjective)
-
-	return (
-		<>
-			<InlineSlot text={text} className={ADJECTIVE_SLOT}>
-				<input
-					aria-label={label}
-					autoCapitalize={'none'}
-					className={FIELD}
-					disabled={disabled}
-					maxLength={ADJECTIVE_MAX_CHARS}
-					value={text}
-					onBlur={() => onRename(text)}
-					onChange={(event) => setText(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.key === 'Enter') event.currentTarget.blur()
-					}}
-				/>
-			</InlineSlot>
-			<button
-				type={'button'}
-				aria-label={`Remove ${tag.adjective}`}
-				className={'ml-0.5 inline-flex size-4 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:text-foreground focus-visible:text-foreground'}
-				disabled={disabled}
-				onClick={onRemove}>
-				<X aria-hidden={'true'} className={'size-3'} />
-			</button>
-		</>
-	)
-}
-
-/** The next adjective, with a hint that cycles through GAME_ADJECTIVES. */
-function DraftAdjective(props: Readonly<{
-	draft: IsNotTag
+/** One adjective slot. Empty, it shows a hint from GAME_ADJECTIVES that cycles until focused. */
+function AdjectiveSlot(props: Readonly<{
+	value: string
 	label: string
 	disabled?: boolean
 	onChange: (adjective: string) => void
-	onCommit: () => void
-	onSubmit: () => void
+	onBlur: () => void
+	onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
 }>) {
-	const { draft, label, disabled, onChange, onCommit, onSubmit } = props
+	const { value, label, disabled, onChange, onBlur, onKeyDown } = props
 	const [focused, setFocused] = useState(false)
-	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, focused || draft.adjective !== '')
-
-	function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-		if (event.key !== 'Enter') return
-		event.preventDefault()
-		if (draft.adjective.trim()) onCommit()
-		else onSubmit()
-	}
+	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, focused || value !== '')
 
 	return (
-		<InlineSlot text={draft.adjective} hint={hint} className={cn(ADJECTIVE_SLOT, !draft.adjective && 'border-muted-foreground')}>
+		<InlineSlot
+			text={value}
+			hint={hint}
+			className={cn('border-b font-semibold focus-within:border-b-2', value ? 'border-foreground' : 'border-muted-foreground')}>
 			<input
 				aria-label={label}
 				autoCapitalize={'none'}
 				className={FIELD}
 				disabled={disabled}
 				maxLength={ADJECTIVE_MAX_CHARS}
-				value={draft.adjective}
+				value={value}
 				onBlur={() => {
 					setFocused(false)
-					if (draft.adjective.trim()) onCommit()
+					onBlur()
 				}}
 				onChange={(event) => onChange(event.target.value)}
 				onFocus={() => setFocused(true)}
-				onKeyDown={handleKeyDown}
+				onKeyDown={onKeyDown}
 			/>
 		</InlineSlot>
 	)
@@ -175,52 +123,68 @@ function DraftAdjective(props: Readonly<{
 
 /**
  * The viewer's is/not review as one sentence: "Celeste is cozy, really is
- * tough and is …". Each direction word is a select; the last slot takes the
- * next adjective.
+ * tough, and is …". Typing into the last, empty slot adds another after it.
  */
 export function IsNotSentence(props: Props) {
-	const { name, tags, draft, disabled } = props
+	const { name, slots, disabled, onChange, onSubmit } = props
+
+	function update(index: number, patch: Partial<IsNotTag>) {
+		onChange(withTrailingSlot(slots.map((slot, i) => (i === index ? { ...slot, ...patch } : slot))))
+	}
+
+	function handleKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
+		if (event.key !== 'Enter') return
+		event.preventDefault()
+		const next = event.currentTarget.closest('p')?.querySelectorAll('input')[index + 1]
+		if (slots[index].adjective.trim() && next) next.focus()
+		else onSubmit()
+	}
 
 	return (
 		<p className={'text-base leading-loose break-words'}>
 			<span className={'font-semibold'}>{name}</span>{' '}
-			{tags.map((tag, index) => (
-				<Fragment key={`${index}:${tag.adjective}`}>
-					<DirectionSelect
-						label={`How much ${name} is ${tag.adjective}`}
-						value={tag.direction}
-						disabled={disabled}
-						onChange={(direction) => props.onDirectionChange(index, direction)}
-					/>{' '}
-					{/* No break between a word, its remove button and its comma. */}
-					<span className={'whitespace-nowrap'}>
-						<SavedAdjective
-							tag={tag}
-							label={`Edit ${tag.adjective}`}
+			{slots.map((slot, index) => {
+				const filled = slot.adjective.trim() !== ''
+				const last = index === slots.length - 1
+				// Labels stay put while typing, so a screen reader isn't re-announcing
+				// the field on every keystroke: the sentence so far, e.g. "Celeste is".
+				const label = `${name} ${directionLabel(slot.direction)}`
+				return (
+					<Fragment key={index}>
+						{index > 0 && (last
+							? <span className={'text-muted-foreground'}>{'and '}</span>
+							: null)}
+						<DirectionSelect
+							label={'How much'}
+							value={slot.direction}
 							disabled={disabled}
-							onRename={(adjective) => props.onRename(index, adjective)}
-							onRemove={() => props.onRemove(index)}
-						/>
-						{index < tags.length - 1 && ','}
-					</span>{' '}
-				</Fragment>
-			))}
-			{tags.length > 0 && <span className={'text-muted-foreground italic'}>{'and '}</span>}
-			<DirectionSelect
-				label={'How much'}
-				soft={!draft.adjective}
-				value={draft.direction}
-				disabled={disabled}
-				onChange={(direction) => props.onDraftChange({ ...draft, direction })}
-			/>{' '}
-			<DraftAdjective
-				draft={draft}
-				label={`${name} ${directionLabel(draft.direction)}`}
-				disabled={disabled}
-				onChange={(adjective) => props.onDraftChange({ ...draft, adjective })}
-				onCommit={props.onCommit}
-				onSubmit={props.onSubmit}
-			/>
+							onChange={(direction) => update(index, { direction })}
+						/>{' '}
+						{/* No break between a word, its remove button and its comma. */}
+						<span className={'whitespace-nowrap'}>
+							<AdjectiveSlot
+								value={slot.adjective}
+								label={label}
+								disabled={disabled}
+								onChange={(adjective) => update(index, { adjective })}
+								onBlur={() => onChange(dropEmptySlots(slots))}
+								onKeyDown={(event) => handleKeyDown(event, index)}
+							/>
+							{!last && filled && (
+								<button
+									type={'button'}
+									aria-label={`Remove ${slot.adjective}`}
+									className={'ml-0.5 inline-flex size-4 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:text-foreground focus-visible:text-foreground'}
+									disabled={disabled}
+									onClick={() => onChange(dropEmptySlots(slots.filter((_, i) => i !== index)))}>
+									<X aria-hidden={'true'} className={'size-3'} />
+								</button>
+							)}
+							{!last && ','}
+						</span>{' '}
+					</Fragment>
+				)
+			})}
 		</p>
 	)
 }

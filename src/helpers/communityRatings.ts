@@ -166,13 +166,31 @@ export function directionLabel(direction: Direction): string {
 	return DIRECTIONS.find((d) => d.value === direction)?.label ?? 'is'
 }
 
-/** Change one tag's adjective. Clearing it, or matching another tag, drops it. */
-export function renameTag(tags: IsNotTag[], index: number, input: string): IsNotTag[] {
-	const adjective = cleanAdjective(input)
-	const key = adjective?.toLowerCase()
-	const clash = tags.some((tag, i) => i !== index && tag.adjective.toLowerCase() === key)
-	if (!adjective || clash) return tags.filter((_, i) => i !== index)
-	return tags.map((tag, i) => (i === index ? { ...tag, adjective } : tag))
+const EMPTY_SLOT: IsNotTag = { adjective: '', direction: 1 }
+
+/**
+ * The "Describe it" sentence's slots: whatever the viewer has typed, then
+ * exactly one empty slot. Typing into the empty slot grows a new one after
+ * it; emptying the last filled slot makes it the empty one again.
+ */
+export function withTrailingSlot(slots: IsNotTag[]): IsNotTag[] {
+	let end = slots.length
+	while (end > 0 && slots[end - 1].adjective.trim() === '') end -= 1
+	// Keep the first empty slot (and the direction already picked for it).
+	return [...slots.slice(0, end), slots[end] ?? EMPTY_SLOT]
+}
+
+/** Drop empty slots that aren't the trailing one, e.g. after leaving one. */
+export function dropEmptySlots(slots: IsNotTag[]): IsNotTag[] {
+	return withTrailingSlot(slots.filter((slot, i) => slot.adjective.trim() !== '' || i === slots.length - 1))
+}
+
+/** The tags to save: filled slots only, cleaned and de-duplicated. */
+export function slotsToTags(slots: IsNotTag[]): IsNotTag[] {
+	return slots.reduce<IsNotTag[]>((tags, slot) => {
+		const adjective = cleanAdjective(slot.adjective)
+		return adjective ? upsertTag(tags, adjective, slot.direction) : tags
+	}, [])
 }
 
 /** The viewer's review in Cartridge's locale, or one without a locale. */
