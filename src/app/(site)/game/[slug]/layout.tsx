@@ -47,7 +47,7 @@ export default async function GameLayout(props: Props) {
 		API.getSimilarGames(gameRecord.uri),
 	])
 
-	// Resolve parent game if this is DLC/expansion
+	// Resolve the parent game (DLC, remake, port, etc.; see ParentGame)
 	let parentGame: { name: string; href: string } | null = null
 	if (gameRecord.parent) {
 		const parent = await API.getGame({ uri: gameRecord.parent }).catch(() => undefined)

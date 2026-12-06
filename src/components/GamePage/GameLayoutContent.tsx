@@ -22,6 +22,7 @@ import { ArtworkBackground } from '@/components/GamePage/ArtworkBackground'
 import { ActionBar } from '@/components/GamePage/ActionBar'
 import { ActionBarButtons } from '@/components/GamePage/ActionBarButtons'
 import { GamePageCTA } from '@/components/GamePage/GamePageCTA'
+import { ParentGame } from '@/components/GamePage/ParentGame'
 import { ReleaseTimeline } from '@/components/GamePage/ReleaseTimeline'
 import { ReviewsTab } from '@/components/GamePage/ReviewsTab'
 import { ScreenshotGallery } from '@/components/GamePage/ScreenshotGallery'
@@ -129,7 +130,7 @@ export function GameLayoutContent(props: Props) {
 	const hasCredits = Boolean(gameRecord.actorCredits?.length)
 	const hasExternalIds = gameRecord.externalIds && Object.entries(gameRecord.externalIds).some(([k, v]) => k !== '$type' && v != null)
 	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || Boolean(gameRecord.multiplayerModes?.length)
-	const hasSidebar = Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
+	const hasSidebar = Boolean(parentGame) || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
 
 	return (
 		<LikeProvider
@@ -290,19 +291,8 @@ export function GameLayoutContent(props: Props) {
 							{/* Main column */}
 							<div className={'flex min-w-0 flex-1 flex-col gap-12 md:gap-14'}>
 								{/* Description */}
-								{(gameRecord.summary || parentGame || franchises?.length || gameRecord.storyline) && (
+								{(gameRecord.summary || franchises?.length || gameRecord.storyline) && (
 									<div className={'flex flex-col gap-4'}>
-										{parentGame && (
-											<p className={'text-muted-foreground'}>
-												{'DLC for '}
-												<Link
-													className={'text-foreground underline hover:no-underline'}
-													href={parentGame.href}>
-													{parentGame.name}
-												</Link>
-											</p>
-										)}
-
 										{Boolean(franchises?.length) && franchises!.map((franchise) => (
 											<p className={'text-muted-foreground'} key={franchise.uri}>
 												{'Part of the '}
@@ -366,6 +356,13 @@ export function GameLayoutContent(props: Props) {
 							{/* Sidebar */}
 							{hasSidebar && (
 								<aside className={'flex w-full flex-col gap-8 md:w-72 md:shrink-0 lg:w-80'}>
+									{parentGame && (
+										<ParentGame
+											applicationType={gameRecord.applicationType}
+											parentGame={parentGame}
+										/>
+									)}
+
 									{/* Time to Beat */}
 									{Boolean(gameRecord.timeToBeat) && (
 										<div className={'rounded-lg border border-border bg-card p-5'}>
