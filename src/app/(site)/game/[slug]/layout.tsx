@@ -2,6 +2,7 @@ import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import * as API from '@/helpers/API'
+import { getCommunityAdjectives, getCommunityScore } from '@/helpers/communityRatings'
 import { encodeGameParam, gameHref } from '@/helpers/gameRoute'
 import { loadGameForRoute } from '@/helpers/loadGameForRoute'
 import { GameAnalytics } from '@/components/analytics/GameAnalytics'
@@ -41,10 +42,12 @@ export default async function GameLayout(props: Props) {
 	const { game: gameRecord } = await loadGameForRoute(slug)
 	if (!gameRecord) notFound()
 
-	const [{ reviews }, likes, similarGames] = await Promise.all([
+	const [{ reviews }, likes, similarGames, communityScore, communityAdjectives] = await Promise.all([
 		API.getReviews(gameRecord.uri),
 		API.getLikes(gameRecord.uri),
 		API.getSimilarGames(gameRecord.uri),
+		getCommunityScore(gameRecord.uri),
+		getCommunityAdjectives(gameRecord.uri),
 	])
 
 	// Resolve the parent game (DLC, remake, port, etc.; see ParentGame)
@@ -62,6 +65,7 @@ export default async function GameLayout(props: Props) {
 			<GameAnalytics gameUri={gameRecord.uri} gameSlug={slug} />
 			<GameLayoutContent
 				basePath={`/game/${encodeGameParam(slug)}`}
+				community={{ score: communityScore, adjectives: communityAdjectives }}
 				gameRecord={gameRecord}
 				likes={likes}
 				parentGame={parentGame}
