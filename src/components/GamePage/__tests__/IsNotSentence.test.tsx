@@ -74,6 +74,11 @@ describe('IsNotSentence', () => {
 		expect(screen.getAllByTestId('adjective-hint')).toHaveLength(1)
 	})
 
+	it('starts each new slot on a different hint', () => {
+		renderSentence(withTrailingSlot([{ adjective: GAME_ADJECTIVES[0], direction: 1 }]))
+		expect(hint()).not.toBe(GAME_ADJECTIVES[0])
+	})
+
 	it('draws no underline under the direction words', () => {
 		renderSentence()
 		for (const select of screen.getAllByTestId('direction')) {
@@ -89,7 +94,7 @@ describe('IsNotSentence', () => {
 	})
 
 	it('cycles the hint, and stops while the field is focused', () => {
-		renderSentence()
+		renderSentence(withTrailingSlot([]))
 		expect(hint()).toBe(GAME_ADJECTIVES[0])
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS))
 		expect(hint()).toBe(GAME_ADJECTIVES[1])
@@ -113,7 +118,7 @@ describe('IsNotSentence', () => {
 
 	it('shows one static hint when the user prefers reduced motion', () => {
 		mockReducedMotion(true)
-		renderSentence()
+		renderSentence(withTrailingSlot([]))
 		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS * 5))
 		expect(hint()).toBe(GAME_ADJECTIVES[0])
 	})

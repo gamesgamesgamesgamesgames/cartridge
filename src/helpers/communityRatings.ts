@@ -153,7 +153,7 @@ export function upsertTag(tags: IsNotTag[], adjective: string, direction: Direct
 	return tags.map((tag, i) => (i === index ? { ...tag, direction } : tag))
 }
 
-/** The direction words in the "Describe it" sentence, strongest first. */
+/** The direction words in the is/not sentence, strongest first. */
 export const DIRECTIONS: readonly { value: Direction; label: string }[] = [
 	{ value: 2, label: 'really is' },
 	{ value: 1, label: 'is' },
@@ -169,7 +169,7 @@ export function directionLabel(direction: Direction): string {
 const EMPTY_SLOT: IsNotTag = { adjective: '', direction: 1 }
 
 /**
- * The "Describe it" sentence's slots: whatever the viewer has typed, then
+ * The is/not sentence's slots: whatever the viewer has typed, then
  * exactly one empty slot. Typing into the empty slot grows a new one after
  * it; emptying the last filled slot makes it the empty one again.
  */

@@ -169,9 +169,9 @@ describe('CommunityRatings', () => {
 		expect(overall).toHaveAttribute('aria-valuenow', '8')
 	})
 
-	it('hides "Describe it" from signed-out visitors but keeps what people say', () => {
+	it('hides the is/not sentence from signed-out visitors but keeps what people say', () => {
 		render(<CommunityRatings game={GAME} initialScore={{ ...SCORE, prompts: [] }} initialAdjectives={ADJECTIVES} />)
-		expect(screen.queryByRole('heading', { name: 'Describe it' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('heading', { name: 'How would you describe this game?' })).not.toBeInTheDocument()
 		expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 		expect(screen.queryByRole('button', { name: /sign in/iu })).not.toBeInTheDocument()
 		expect(screen.getByText('cozy')).toBeInTheDocument()
@@ -180,7 +180,8 @@ describe('CommunityRatings', () => {
 	it('offers only the sentence until Cartridge\'s prompts exist', async () => {
 		signIn(FULL_SCOPES)
 		render(<CommunityRatings game={GAME} initialScore={{ ...SCORE, prompts: [] }} initialAdjectives={ADJECTIVES} />)
-		expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'How would you describe this game?' })).toBeInTheDocument()
+		expect(screen.queryByRole('heading', { name: 'Describe it' })).not.toBeInTheDocument()
 		expect(await screen.findAllByRole('textbox', { name: 'Celeste is' })).toHaveLength(1)
 		expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 	})
@@ -228,8 +229,10 @@ describe('CommunityRatings', () => {
 		expect(screen.getAllByRole('textbox')).toHaveLength(2)
 		fireEvent.change(second, { target: { value: 'long' } })
 
+		// Right-aligned in the section.
+		expect(screen.getByRole('button', { name: 'Submit' })).toHaveClass('self-end')
 		await act(async () => {
-			fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+			fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 		})
 
 		expect(api.buildIsNotSubject).toHaveBeenCalledWith(GAME)
@@ -237,7 +240,7 @@ describe('CommunityRatings', () => {
 			expect.objectContaining({ uri: GAME.uri }),
 			[{ adjective: 'cozy', direction: 1 }, { adjective: 'long', direction: -1 }],
 		)
-		await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument())
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument())
 		expect(screen.getAllByRole('textbox')).toHaveLength(3)
 	})
 
@@ -259,7 +262,7 @@ describe('CommunityRatings', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
 
 		await act(async () => {
-			fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+			fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 		})
 		expect(api.putIsNotReview).toHaveBeenCalledWith(
 			expect.anything(),

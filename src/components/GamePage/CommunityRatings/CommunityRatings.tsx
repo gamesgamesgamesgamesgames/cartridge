@@ -57,7 +57,7 @@ export function CommunityRatings(props: Props) {
 	// Until Cartridge's prompt records exist there is nothing to rate, only
 	// adjectives to add.
 	const hasPrompts = community.prompts.length > 0
-	const verb = hasPrompts ? 'rate' : 'describe it'
+	const verb = hasPrompts ? 'rate' : 'describe this game'
 
 	let take = null
 	if (authDid) {
@@ -101,7 +101,7 @@ export function CommunityRatings(props: Props) {
 			{take && (
 				<div>
 					<Header className={'mb-3 text-base md:text-sm'} level={5}>
-						{hasPrompts ? 'Your rating' : 'Describe it'}
+						{hasPrompts ? 'Your rating' : 'How would you describe this game?'}
 					</Header>
 					{take}
 				</div>

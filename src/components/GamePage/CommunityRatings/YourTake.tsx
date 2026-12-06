@@ -138,7 +138,7 @@ export function YourTake(props: Props) {
 
 			<div className={'flex flex-col gap-3'}>
 				{prompts.length > 0 && (
-					<Header className={'text-sm md:text-xs'} level={6}>{'Describe it'}</Header>
+					<Header className={'text-sm md:text-xs'} level={6}>{'How would you describe this game?'}</Header>
 				)}
 
 				<IsNotSentence
@@ -154,11 +154,11 @@ export function YourTake(props: Props) {
 				{dirty && (
 					<Button
 						size={'sm'}
-						className={'self-start'}
+						className={'self-end'}
 						disabled={savingTags}
 						onClick={handleSaveTags}>
 						{savingTags && <Loader2 aria-hidden={'true'} className={'size-3.5 animate-spin'} />}
-						{'Save'}
+						{'Submit'}
 					</Button>
 				)}
 			</div>

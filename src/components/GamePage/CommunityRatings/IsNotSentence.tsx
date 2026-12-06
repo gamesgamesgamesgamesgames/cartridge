@@ -88,14 +88,16 @@ function DirectionSelect(props: Readonly<{
 function AdjectiveSlot(props: Readonly<{
 	value: string
 	label: string
+	/** Where this slot's hint starts in GAME_ADJECTIVES. */
+	hintStart: number
 	disabled?: boolean
 	onChange: (adjective: string) => void
 	onBlur: () => void
 	onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
 }>) {
-	const { value, label, disabled, onChange, onBlur, onKeyDown } = props
+	const { value, label, hintStart, disabled, onChange, onBlur, onKeyDown } = props
 	const [focused, setFocused] = useState(false)
-	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, focused || value !== '')
+	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, focused || value !== '', hintStart)
 
 	return (
 		<InlineSlot
@@ -165,6 +167,8 @@ export function IsNotSentence(props: Props) {
 							<AdjectiveSlot
 								value={slot.adjective}
 								label={label}
+								// Each new slot starts well away from the last one's hint.
+								hintStart={index * 37}
 								disabled={disabled}
 								onChange={(adjective) => update(index, { adjective })}
 								onBlur={() => onChange(dropEmptySlots(slots))}
