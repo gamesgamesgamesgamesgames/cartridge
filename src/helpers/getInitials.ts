@@ -3,8 +3,9 @@
  * fallbacks.
  *
  * `charAt(0)` and `slice(0, n)` count UTF-16 code units, so a name starting with
- * an emoji yields half a surrogate pair. Node and the browser serialize that lone
- * surrogate differently, which shows up as a hydration mismatch (React #418).
+ * an emoji yields half a surrogate pair. UTF-8 can't encode a lone surrogate, so
+ * the server's HTML carries U+FFFD while the client renders the half pair: a
+ * hydration mismatch (React #418).
  * Splitting into graphemes keeps emoji, flags and combined characters whole.
  */
 export function getInitials(name: string | null | undefined, count = 1, fallback = '?'): string {
