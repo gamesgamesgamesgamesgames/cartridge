@@ -10,7 +10,6 @@ import { CommunityScoreCard } from '@/components/GamePage/CommunityRatings/Commu
 import { Header } from '@/components/Header/Header'
 import { PeopleSay } from '@/components/GamePage/CommunityRatings/PeopleSay'
 import { YourTake, type YourTakeGame } from '@/components/GamePage/CommunityRatings/YourTake'
-import { coversScopes } from '@/helpers/grantedScopes'
 import { loginWithRedirect } from '@/helpers/oauth'
 import { store } from '@/store/store'
 import {
@@ -19,7 +18,6 @@ import {
 	getCommunityAdjectives,
 	getCommunityScore,
 } from '@/helpers/communityRatings'
-import { COMMUNITY_REPO_SCOPES } from '@/constants/COMMUNITY_RATINGS'
 
 type Props = Readonly<{
 	game: YourTakeGame
@@ -37,10 +35,15 @@ function returnTo() {
  */
 export function CommunityRatings(props: Props) {
 	const { game, initialScore, initialAdjectives } = props
-	const { authDid, authScopes, user } = useStore(store)
+	const { authDid, user } = useStore(store)
 
 	const [community, setCommunity] = useState(initialScore)
 	const [adjectives, setAdjectives] = useState(initialAdjectives)
+	// Set only when a write is still refused on scope after a refresh and
+	// retry. A grant from before the permission sets changed usually picks up
+	// the new scopes at its next refresh, so the scopes alone don't decide this.
+	const [needsPermissions, setNeedsPermissions] = useState(false)
+	const handleScopeError = useCallback(() => setNeedsPermissions(true), [])
 
 	const refresh = useCallback(async () => {
 		const [score, strip] = await Promise.all([
@@ -51,7 +54,6 @@ export function CommunityRatings(props: Props) {
 		setAdjectives(strip)
 	}, [game.uri])
 
-	const canWrite = Boolean(authDid) && coversScopes(authScopes, COMMUNITY_REPO_SCOPES)
 	// Until Cartridge's prompt records exist there is nothing to rate, only
 	// adjectives to add.
 	const hasPrompts = community.prompts.length > 0
@@ -69,17 +71,25 @@ export function CommunityRatings(props: Props) {
 				{`Sign in to ${verb}`}
 			</Button>
 		)
-	} else if (!canWrite) {
-		take = (
-			<Button
-				size={'sm'}
-				variant={'outline'}
-				onClick={() => loginWithRedirect(user?.handle, returnTo())}>
-				{`Update permissions to ${verb}`}
-			</Button>
-		)
 	} else {
-		take = <YourTake game={game} prompts={community.prompts} onSaved={refresh} />
+		take = (
+			<div className={'flex flex-col gap-4'}>
+				<YourTake
+					game={game}
+					prompts={community.prompts}
+					onSaved={refresh}
+					onScopeError={handleScopeError} />
+				{needsPermissions && (
+					<Button
+						className={'self-start'}
+						size={'sm'}
+						variant={'outline'}
+						onClick={() => loginWithRedirect(user?.handle, returnTo())}>
+						{`Update permissions to ${verb}`}
+					</Button>
+				)}
+			</div>
+		)
 	}
 
 	return (

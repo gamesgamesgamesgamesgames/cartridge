@@ -25,7 +25,7 @@ import { CommunityScoreCard } from '@/components/GamePage/CommunityRatings/Commu
 import { HalfStarInput } from '@/components/GamePage/CommunityRatings/HalfStarInput'
 import { PeopleSay } from '@/components/GamePage/CommunityRatings/PeopleSay'
 import { store } from '@/store/store'
-import { type CommunityScore } from '@/helpers/communityRatings'
+import { type CommunityScore, ScopeError } from '@/helpers/communityRatings'
 
 const GAME = {
 	uri: 'at://did:plc:pentaract/games.gamesgamesgamesgames.game/3abc',
@@ -147,10 +147,26 @@ describe('CommunityRatings', () => {
 		expect(api.getViewerOpinions).not.toHaveBeenCalled()
 	})
 
-	it('asks for updated permissions when the session can\'t write ratings', () => {
+	it('lets an older grant rate without a permissions prompt', async () => {
 		signIn([])
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
-		expect(screen.getByRole('button', { name: 'Update permissions to rate' })).toBeInTheDocument()
+		expect(await screen.findByRole('slider', { name: 'Overall' })).toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Update permissions to rate' })).not.toBeInTheDocument()
+	})
+
+	it('asks for updated permissions only after a write is refused on scope', async () => {
+		signIn([])
+		api.putRatings.mockRejectedValue(new ScopeError('refused'))
+		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
+
+		const overall = await screen.findByRole('slider', { name: 'Overall' })
+		await waitFor(() => expect(overall).not.toHaveAttribute('aria-disabled'))
+		await act(async () => {
+			fireEvent.keyDown(overall, { key: 'ArrowRight' })
+		})
+
+		expect(await screen.findByRole('button', { name: 'Update permissions to rate' })).toBeInTheDocument()
+		expect(overall).toHaveAttribute('aria-valuenow', '8')
 	})
 
 	it('offers only adjectives until Cartridge\'s prompts exist', () => {

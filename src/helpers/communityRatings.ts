@@ -300,9 +300,3 @@ export async function putIsNotReview(subject: IsNotSubject, tags: IsNotTag[]): P
 	await postWrite(COMMUNITY_XRPC.putIsNotReview, { subject, tags, locale: IS_NOT_LOCALE })
 }
 
-/** The toast for a failed write. */
-export function writeErrorMessage(error: unknown): string {
-	return error instanceof ScopeError
-		? 'Cartridge can\'t save this yet. Sign in again to update permissions.'
-		: 'Couldn\'t save. Try again.'
-}

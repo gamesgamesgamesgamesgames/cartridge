@@ -23,7 +23,7 @@ import {
 	putRatings,
 	removeTag,
 	upsertTag,
-	writeErrorMessage,
+	ScopeError,
 } from '@/helpers/communityRatings'
 import { ADJECTIVE_MAX_CHARS } from '@/constants/COMMUNITY_RATINGS'
 
@@ -37,6 +37,8 @@ type Props = Readonly<{
 	game: YourTakeGame
 	prompts: PromptSummary[]
 	onSaved: () => void
+	/** A write was refused on scope even after a refresh and retry. */
+	onScopeError: () => void
 }>
 
 function sameTags(a: IsNotTag[], b: IsNotTag[]) {
@@ -46,7 +48,7 @@ function sameTags(a: IsNotTag[], b: IsNotTag[]) {
 
 /** The signed-in viewer's own ratings and is/not adjectives for a game. */
 export function YourTake(props: Props) {
-	const { game, prompts, onSaved } = props
+	const { game, prompts, onSaved, onScopeError } = props
 
 	const [loaded, setLoaded] = useState(false)
 	const [ratings, setRatings] = useState<Record<string, number | null>>({})
@@ -87,11 +89,12 @@ export function YourTake(props: Props) {
 			onSaved()
 		} catch (error) {
 			setRatings((current) => ({ ...current, [prompt]: previous }))
-			toast.error(writeErrorMessage(error))
+			if (error instanceof ScopeError) onScopeError()
+			else toast.error('Couldn\'t save your rating. Try again.')
 		} finally {
 			setSavingPrompt(null)
 		}
-	}, [game.uri, onSaved, ratings])
+	}, [game.uri, onSaved, onScopeError, ratings])
 
 	const handleAdd = useCallback((event: FormEvent) => {
 		event.preventDefault()
@@ -109,11 +112,12 @@ export function YourTake(props: Props) {
 			setSavedTags(tags)
 			onSaved()
 		} catch (error) {
-			toast.error(writeErrorMessage(error))
+			if (error instanceof ScopeError) onScopeError()
+			else toast.error('Couldn\'t save. Try again.')
 		} finally {
 			setSavingTags(false)
 		}
-	}, [game, onSaved, tags])
+	}, [game, onSaved, onScopeError, tags])
 
 	const dirty = !sameTags(tags, savedTags)
 

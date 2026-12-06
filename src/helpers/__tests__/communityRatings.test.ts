@@ -26,7 +26,6 @@ import {
 	putRatings,
 	removeTag,
 	ScopeError,
-	writeErrorMessage,
 	upsertTag,
 } from '@/helpers/communityRatings'
 
@@ -183,7 +182,7 @@ describe('API calls', () => {
 		expect(store.state.authScopes).toContain('repo:community.lexicon.rating.rate')
 	})
 
-	it('gives up after one retry with a scope error and a short message', async () => {
+	it('gives up after one retry with a scope error', async () => {
 		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
 		getSession.mockRejectedValue(new Error('offline'))
 		queryAPI.mockImplementation(async () => new Response('missing scope repo:at.isnot.review', { status: 500 }))
@@ -195,7 +194,6 @@ describe('API calls', () => {
 
 		expect(error).toBeInstanceOf(ScopeError)
 		expect(queryAPI).toHaveBeenCalledTimes(2)
-		expect(writeErrorMessage(error)).toMatch(/Sign in again/)
 	})
 
 	it('does not retry ordinary failures', async () => {
@@ -203,6 +201,5 @@ describe('API calls', () => {
 		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', []).catch((e: unknown) => e)
 		expect(queryAPI).toHaveBeenCalledTimes(1)
 		expect(error).not.toBeInstanceOf(ScopeError)
-		expect(writeErrorMessage(error)).toBe('Couldn\'t save. Try again.')
 	})
 })
