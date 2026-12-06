@@ -1,3 +1,6 @@
+// Local imports
+import { COMMUNITY_REPO_SCOPES } from '@/constants/COMMUNITY_RATINGS'
+
 /**
  * OAuth scope construction.
  *
@@ -65,7 +68,11 @@ export function includeScopes(
 
 /** Scopes requested for every account. */
 export function baseScopes(instanceUrl: string): string[] {
-	return ['atproto', ...includeScopes(BASE_PERMISSION_SETS, instanceUrl)]
+	return [
+		'atproto',
+		...includeScopes(BASE_PERMISSION_SETS, instanceUrl),
+		...COMMUNITY_REPO_SCOPES,
+	]
 }
 
 /** Extra scopes requested for verified accounts. */

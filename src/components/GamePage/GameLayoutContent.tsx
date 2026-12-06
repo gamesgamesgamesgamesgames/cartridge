@@ -9,6 +9,7 @@ import { AgeRatingBadge } from '@/components/GamePage/AgeRatingBadge'
 import { BackToTop } from '@/components/BackToTop/BackToTop'
 import { BoxArt } from '@/components/BoxArt/BoxArt'
 import { CollectionsTab } from '@/components/GamePage/CollectionsTab'
+import { CommunityRatings } from '@/components/GamePage/CommunityRatings/CommunityRatings'
 import { CommaSeparatedList } from '@/components/CommaSeparatedList/CommaSeparatedList'
 import { Container } from '@/components/Container/Container'
 import { CreditsTab } from '@/components/GamePage/CreditsTab'
@@ -43,6 +44,7 @@ import { type GameFeedGame } from '@/helpers/API'
 import { type GameRecord } from '@/typedefs/GameRecord'
 import { VerifiedBadge } from '@/components/VerifiedBadge/VerifiedBadge'
 import { type PopfeedReview } from '@/helpers/lexicons/games/gamesgamesgamesgames/getReviews.defs'
+import { type CommunityAdjectives, type CommunityScore } from '@/helpers/communityRatings'
 
 type CollectionWithGames = {
 	collection: CollectionSummaryView
@@ -91,6 +93,7 @@ function formatHours(seconds: number): string {
 
 type Props = Readonly<{
 	basePath: string
+	community?: { score: CommunityScore; adjectives: CommunityAdjectives }
 	franchises?: CollectionSummaryView[]
 	gameRecord: GameRecord
 	likes: { count: number; liked: boolean }
@@ -103,6 +106,7 @@ type Props = Readonly<{
 
 export function GameLayoutContent(props: Props) {
 	const {
+		community,
 		franchises,
 		gameRecord,
 		likes,
@@ -132,7 +136,7 @@ export function GameLayoutContent(props: Props) {
 	const hasExternalIds = gameRecord.externalIds && Object.entries(gameRecord.externalIds).some(([k, v]) => k !== '$type' && v != null)
 	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || Boolean(gameRecord.multiplayerModes?.length)
 	const hasScores = hasExternalScores(gameRecord.externalReviews)
-	const hasSidebar = Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
+	const hasSidebar = Boolean(community) || Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
 
 	return (
 		<LikeProvider
@@ -362,6 +366,14 @@ export function GameLayoutContent(props: Props) {
 										<ParentGame
 											applicationType={gameRecord.applicationType}
 											parentGame={parentGame}
+										/>
+									)}
+
+									{community && (
+										<CommunityRatings
+											game={{ uri: gameRecord.uri, name: gameRecord.name, externalIds: gameRecord.externalIds }}
+											initialScore={community.score}
+											initialAdjectives={community.adjectives}
 										/>
 									)}
 

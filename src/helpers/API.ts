@@ -79,7 +79,7 @@ function sleep(ms: number, signal?: AbortSignal | null) {
 	})
 }
 
-async function queryAPI(path: string, options: PentaractAPIQueryOptions = {}) {
+export async function queryAPI(path: string, options: PentaractAPIQueryOptions = {}) {
 	const response = await sendQuery(path, options)
 	if (response.status !== 429) return response
 

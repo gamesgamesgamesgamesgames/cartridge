@@ -9,6 +9,7 @@ import {
 	STUDIO_PERMISSION_SETS,
 	studioScopes,
 } from '@/helpers/oauthScopes'
+import { COMMUNITY_REPO_SCOPES } from '@/constants/COMMUNITY_RATINGS'
 
 const INSTANCE = 'https://gamesgamesgamesgames.games'
 
@@ -78,7 +79,20 @@ describe('baseScopes', () => {
 	})
 
 	it('covers every base permission set', () => {
-		expect(baseScopes(INSTANCE)).toHaveLength(BASE_PERMISSION_SETS.length + 1)
+		expect(baseScopes(INSTANCE)).toHaveLength(
+			BASE_PERMISSION_SETS.length + 1 + COMMUNITY_REPO_SCOPES.length,
+		)
+	})
+
+	it('asks to write ratings and is/not reviews directly', () => {
+		// A games.gamesgamesgamesgames permission set can't grant collections in
+		// another namespace, so these can't ride along in authGameInteractions.
+		expect(baseScopes(INSTANCE)).toEqual(
+			expect.arrayContaining([
+				'repo:community.lexicon.rating.rate',
+				'repo:at.isnot.review',
+			]),
+		)
 	})
 
 	it('leaves no bare include: scope', () => {
