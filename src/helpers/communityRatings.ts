@@ -1,0 +1,255 @@
+// Local imports
+import { queryAPI } from '@/helpers/API'
+import {
+	ADJECTIVE_MAX_CHARS,
+	COMMUNITY_XRPC,
+	IS_NOT_LOCALE,
+	MAX_ADJECTIVES,
+	RATING_MAX,
+	RATING_MIN,
+} from '@/constants/COMMUNITY_RATINGS'
+
+// ---------------------------------------------------------------------------
+// Types (mirror the games.gamesgamesgamesgames.community.* lexicons)
+// ---------------------------------------------------------------------------
+
+export type RatingSource = 'cartridge' | 'postgame' | 'popfeed'
+
+export type RatingSummary = {
+	count: number
+	/** Mean on the 1-10 scale, as text with one decimal place. */
+	average?: string
+}
+
+export type SourceSummary = RatingSummary & { source: RatingSource }
+
+export type PromptSummary = RatingSummary & {
+	uri: string
+	key: string
+	label: string
+	overall: boolean
+}
+
+export type CommunityScore = {
+	score: RatingSummary
+	sources: SourceSummary[]
+	prompts: PromptSummary[]
+}
+
+export type AdjectiveSummary = {
+	adjective: string
+	is: number
+	isNot: number
+	direction: 'is' | 'isNot'
+}
+
+export type CommunityAdjectives = {
+	adjectives: AdjectiveSummary[]
+	reviewers: number
+}
+
+export type Direction = -2 | -1 | 0 | 1 | 2
+
+export type IsNotTag = { adjective: string; direction: Direction }
+
+export type ViewerOpinions = {
+	ratings: { prompt: string; value: number }[]
+	isNotReviews: { uri: string; locale?: string; tags: IsNotTag[] }[]
+}
+
+export type IsNotSubject = {
+	uri: string
+	cid: string
+	title: string
+	type: string
+	identifiers?: { key: string; value: string }[]
+}
+
+export const EMPTY_SCORE: CommunityScore = {
+	score: { count: 0 },
+	sources: [],
+	prompts: [],
+}
+
+export const EMPTY_ADJECTIVES: CommunityAdjectives = {
+	adjectives: [],
+	reviewers: 0,
+}
+
+export const SOURCE_LABELS: Record<RatingSource, string> = {
+	cartridge: 'Cartridge',
+	postgame: 'Postgame',
+	popfeed: 'Popfeed',
+}
+
+// ---------------------------------------------------------------------------
+// Display helpers
+// ---------------------------------------------------------------------------
+
+/** A 1-10 average as a number, or null when there isn't one. */
+export function parseAverage(average?: string): number | null {
+	if (average == null) return null
+	const value = Number(average)
+	return Number.isFinite(value) ? value : null
+}
+
+/** A 1-10 value as stars out of five, with one decimal: 7 → "3.5". */
+export function formatStars(value: number): string {
+	return (Math.round(value * 5) / 10).toFixed(1)
+}
+
+/** True for a whole number on the 1-10 scale. */
+export function isValidRating(value: unknown): value is number {
+	return Number.isInteger(value)
+		&& (value as number) >= RATING_MIN
+		&& (value as number) <= RATING_MAX
+}
+
+/** How an adjective reads in the strip: "cozy" or "not cozy". */
+export function adjectiveLabel(adjective: AdjectiveSummary): string {
+	return adjective.direction === 'isNot'
+		? `not ${adjective.adjective}`
+		: adjective.adjective
+}
+
+/** "3 say it is, 1 says it isn't" — the tally behind one adjective. */
+export function adjectiveTally(adjective: AdjectiveSummary): string {
+	const parts: string[] = []
+	if (adjective.is > 0) {
+		parts.push(`${adjective.is} ${adjective.is === 1 ? 'says' : 'say'} it is`)
+	}
+	if (adjective.isNot > 0) {
+		parts.push(`${adjective.isNot} ${adjective.isNot === 1 ? 'says' : 'say'} it isn't`)
+	}
+	return parts.join(', ')
+}
+
+// ---------------------------------------------------------------------------
+// Editing is/not tags
+// ---------------------------------------------------------------------------
+
+/** Trim an adjective, or return null when is/not wouldn't accept it. */
+export function cleanAdjective(input: string): string | null {
+	const adjective = input.trim()
+	const length = [...adjective].length
+	if (length < 1 || length > ADJECTIVE_MAX_CHARS) return null
+	return adjective
+}
+
+/**
+ * Add an adjective, or change its direction if it's already there. Adjectives
+ * compare case-insensitively, as the AppView tallies them.
+ */
+export function upsertTag(tags: IsNotTag[], adjective: string, direction: Direction): IsNotTag[] {
+	const key = adjective.toLowerCase()
+	const index = tags.findIndex((tag) => tag.adjective.toLowerCase() === key)
+	if (index === -1) {
+		if (tags.length >= MAX_ADJECTIVES) return tags
+		return [...tags, { adjective, direction }]
+	}
+	return tags.map((tag, i) => (i === index ? { ...tag, direction } : tag))
+}
+
+/** Flip "is" and "is not", keeping "really". */
+export function flipDirection(direction: Direction): Direction {
+	return (direction === 0 ? 1 : -direction) as Direction
+}
+
+export function removeTag(tags: IsNotTag[], adjective: string): IsNotTag[] {
+	const key = adjective.toLowerCase()
+	return tags.filter((tag) => tag.adjective.toLowerCase() !== key)
+}
+
+/** The viewer's review in Cartridge's locale, or one without a locale. */
+export function pickOwnReview(reviews: ViewerOpinions['isNotReviews']) {
+	return reviews.find((review) => review.locale === IS_NOT_LOCALE)
+		?? reviews.find((review) => !review.locale)
+		?? null
+}
+
+/**
+ * Build the is/not subject for a game with is/not's own lens, so the record
+ * matches what is/not would write. The wasm loads only when someone saves.
+ */
+export async function buildIsNotSubject(
+	game: { uri: string; name: string; externalIds?: unknown },
+	cid = '',
+	wasm?: BufferSource,
+): Promise<IsNotSubject> {
+	const { loadLenses } = await import('@is-not/lenses')
+	const lenses = await loadLenses(wasm)
+	const resolution = lenses.resolveSubject({
+		uri: game.uri,
+		cid,
+		record: {
+			$type: 'games.gamesgamesgamesgames.game',
+			name: game.name,
+			externalIds: game.externalIds,
+		},
+	})
+
+	if ('error' in resolution) {
+		throw new Error(resolution.error)
+	}
+
+	return resolution.subject
+}
+
+// ---------------------------------------------------------------------------
+// API
+// ---------------------------------------------------------------------------
+
+export async function getCommunityScore(uri: string): Promise<CommunityScore> {
+	const params = new URLSearchParams({ uri })
+	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.getScore}?${params}`).catch(() => null)
+	if (!resp?.ok) return EMPTY_SCORE
+	return resp.json()
+}
+
+export async function getCommunityAdjectives(uri: string, limit = 12): Promise<CommunityAdjectives> {
+	const params = new URLSearchParams({ uri, limit: String(limit) })
+	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.getAdjectives}?${params}`).catch(() => null)
+	if (!resp?.ok) return EMPTY_ADJECTIVES
+	return resp.json()
+}
+
+export async function getViewerOpinions(uri: string): Promise<ViewerOpinions> {
+	const params = new URLSearchParams({ uri })
+	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.getViewerOpinions}?${params}`, {
+		isAuthenticated: true,
+	})
+	if (!resp.ok) {
+		throw new Error(`getViewerOpinions failed (${resp.status})`)
+	}
+	return resp.json()
+}
+
+/** Set one or more ratings. A null value removes that prompt's rating. */
+export async function putRatings(
+	subject: string,
+	ratings: { prompt: string; value: number | null }[],
+): Promise<void> {
+	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.putRatings}`, {
+		isAuthenticated: true,
+		method: 'POST',
+		body: JSON.stringify({
+			subject,
+			ratings: ratings.map(({ prompt, value }) => (value == null ? { prompt } : { prompt, value })),
+		}),
+	})
+	if (!resp.ok) {
+		throw new Error(`putRatings failed (${resp.status}): ${await resp.text()}`)
+	}
+}
+
+/** Save the viewer's is/not review. An empty tag list deletes it. */
+export async function putIsNotReview(subject: IsNotSubject, tags: IsNotTag[]): Promise<void> {
+	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.putIsNotReview}`, {
+		isAuthenticated: true,
+		method: 'POST',
+		body: JSON.stringify({ subject, tags, locale: IS_NOT_LOCALE }),
+	})
+	if (!resp.ok) {
+		throw new Error(`putIsNotReview failed (${resp.status}): ${await resp.text()}`)
+	}
+}

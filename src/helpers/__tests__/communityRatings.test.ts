@@ -1,0 +1,164 @@
+// Module imports
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// Local imports
+const queryAPI = vi.fn()
+vi.mock('@/helpers/API', () => ({ queryAPI: (...args: unknown[]) => queryAPI(...args) }))
+
+import {
+	adjectiveLabel,
+	adjectiveTally,
+	buildIsNotSubject,
+	cleanAdjective,
+	EMPTY_SCORE,
+	flipDirection,
+	formatStars,
+	getCommunityScore,
+	isValidRating,
+	parseAverage,
+	pickOwnReview,
+	putIsNotReview,
+	putRatings,
+	removeTag,
+	upsertTag,
+} from '@/helpers/communityRatings'
+
+afterEach(() => {
+	queryAPI.mockReset()
+})
+
+function jsonResponse(body: unknown, status = 200) {
+	return new Response(JSON.stringify(body), { status })
+}
+
+describe('score normalisation for display', () => {
+	it('shows a 1-10 value as stars out of five', () => {
+		expect(formatStars(1)).toBe('0.5')
+		expect(formatStars(7)).toBe('3.5')
+		expect(formatStars(10)).toBe('5.0')
+		// Averages aren't whole: 7.7 on the 1-10 scale is 3.85 stars.
+		expect(formatStars(7.7)).toBe('3.9')
+	})
+
+	it('reads the AppView\'s text averages', () => {
+		expect(parseAverage('7.7')).toBe(7.7)
+		expect(parseAverage(undefined)).toBeNull()
+		expect(parseAverage('n/a')).toBeNull()
+	})
+
+	it('accepts only whole numbers on the scale', () => {
+		expect(isValidRating(1)).toBe(true)
+		expect(isValidRating(10)).toBe(true)
+		expect(isValidRating(0)).toBe(false)
+		expect(isValidRating(11)).toBe(false)
+		expect(isValidRating(6.5)).toBe(false)
+		expect(isValidRating('7')).toBe(false)
+	})
+})
+
+describe('is/not adjectives', () => {
+	it('labels the strip by the direction most people lean', () => {
+		expect(adjectiveLabel({ adjective: 'cozy', is: 3, isNot: 1, direction: 'is' })).toBe('cozy')
+		expect(adjectiveLabel({ adjective: 'short', is: 0, isNot: 2, direction: 'isNot' })).toBe('not short')
+	})
+
+	it('spells out the tally', () => {
+		expect(adjectiveTally({ adjective: 'cozy', is: 3, isNot: 1, direction: 'is' }))
+			.toBe('3 say it is, 1 says it isn\'t')
+		expect(adjectiveTally({ adjective: 'cozy', is: 1, isNot: 0, direction: 'is' }))
+			.toBe('1 says it is')
+	})
+
+	it('trims adjectives and enforces is/not\'s 16-character limit', () => {
+		expect(cleanAdjective('  cozy ')).toBe('cozy')
+		expect(cleanAdjective('')).toBeNull()
+		expect(cleanAdjective('   ')).toBeNull()
+		expect(cleanAdjective('a'.repeat(16))).toBe('a'.repeat(16))
+		expect(cleanAdjective('a'.repeat(17))).toBeNull()
+		// Characters, not UTF-16 units.
+		expect(cleanAdjective('🎮'.repeat(16))).toBe('🎮'.repeat(16))
+	})
+
+	it('adds a new adjective or changes an existing one, ignoring case', () => {
+		const tags = upsertTag([], 'Cozy', 1)
+		expect(tags).toEqual([{ adjective: 'Cozy', direction: 1 }])
+		expect(upsertTag(tags, 'cozy', -1)).toEqual([{ adjective: 'Cozy', direction: -1 }])
+		expect(removeTag(tags, 'COZY')).toEqual([])
+	})
+
+	it('flips is and is not, keeping "really"', () => {
+		expect(flipDirection(1)).toBe(-1)
+		expect(flipDirection(-2)).toBe(2)
+		expect(flipDirection(0)).toBe(1)
+	})
+
+	it('edits the English review, or one without a locale', () => {
+		const en = { uri: 'at://x/at.isnot.review/en', locale: 'en', tags: [] }
+		const none = { uri: 'at://x/at.isnot.review/none', tags: [] }
+		const de = { uri: 'at://x/at.isnot.review/de', locale: 'de', tags: [] }
+		expect(pickOwnReview([de, none, en])).toBe(en)
+		expect(pickOwnReview([de, none])).toBe(none)
+		expect(pickOwnReview([de])).toBeNull()
+	})
+
+	it('builds the subject with is/not\'s own lens', async () => {
+		const require = createRequire(import.meta.url)
+		const wasm = await readFile(require.resolve('@is-not/lenses/isnot_lenses.wasm'))
+		const subject = await buildIsNotSubject(
+			{
+				uri: 'at://did:plc:pentaract/games.gamesgamesgamesgames.game/3abc',
+				name: 'Celeste',
+				externalIds: { igdb: '26226', steam: '504230' },
+			},
+			'',
+			wasm,
+		)
+
+		expect(subject.uri).toBe('at://did:plc:pentaract/games.gamesgamesgamesgames.game/3abc')
+		expect(subject.title).toBe('Celeste')
+		expect(subject.type).toBe('video-game')
+		expect(subject.identifiers).toEqual(expect.arrayContaining([{ key: 'igdb', value: '26226' }]))
+	})
+})
+
+describe('API calls', () => {
+	it('falls back to an empty score when the AppView fails', async () => {
+		queryAPI.mockResolvedValue(new Response('nope', { status: 500 }))
+		await expect(getCommunityScore('at://x/games.gamesgamesgamesgames.game/1')).resolves.toEqual(EMPTY_SCORE)
+	})
+
+	it('sends a removal as a prompt without a value', async () => {
+		queryAPI.mockResolvedValue(jsonResponse({ ratings: [] }))
+		await putRatings('at://x/games.gamesgamesgamesgames.game/1', [
+			{ prompt: 'at://c/community.lexicon.rating.prompt/a', value: 7 },
+			{ prompt: 'at://c/community.lexicon.rating.prompt/b', value: null },
+		])
+
+		const [path, options] = queryAPI.mock.calls[0]
+		expect(path).toBe('/xrpc/games.gamesgamesgamesgames.community.putRatings')
+		expect(options).toMatchObject({ isAuthenticated: true, method: 'POST' })
+		expect(JSON.parse(options.body)).toEqual({
+			subject: 'at://x/games.gamesgamesgamesgames.game/1',
+			ratings: [
+				{ prompt: 'at://c/community.lexicon.rating.prompt/a', value: 7 },
+				{ prompt: 'at://c/community.lexicon.rating.prompt/b' },
+			],
+		})
+	})
+
+	it('writes is/not reviews in English', async () => {
+		queryAPI.mockResolvedValue(jsonResponse({ action: 'created' }))
+		await putIsNotReview(
+			{ uri: 'at://x/games.gamesgamesgamesgames.game/1', cid: '', title: 'Celeste', type: 'video-game' },
+			[{ adjective: 'cozy', direction: 1 }],
+		)
+		expect(JSON.parse(queryAPI.mock.calls[0][1].body).locale).toBe('en')
+	})
+
+	it('surfaces a failed write', async () => {
+		queryAPI.mockResolvedValue(new Response('bad', { status: 400 }))
+		await expect(putRatings('at://x/games.gamesgamesgamesgames.game/1', [])).rejects.toThrow('putRatings failed (400)')
+	})
+})
