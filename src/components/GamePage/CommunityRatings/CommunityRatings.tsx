@@ -2,6 +2,7 @@
 
 // Module imports
 import { useCallback, useState } from 'react'
+import { toast } from 'sonner'
 import { useStore } from 'statery'
 
 // Local imports
@@ -39,11 +40,18 @@ export function CommunityRatings(props: Props) {
 
 	const [community, setCommunity] = useState(initialScore)
 	const [adjectives, setAdjectives] = useState(initialAdjectives)
-	// Set only when a write is still refused on scope after a refresh and
-	// retry. A grant from before the permission sets changed usually picks up
-	// the new scopes at its next refresh, so the scopes alone don't decide this.
-	const [needsPermissions, setNeedsPermissions] = useState(false)
-	const handleScopeError = useCallback(() => setNeedsPermissions(true), [])
+	// A write still refused on scope after a refresh and retry. The site-wide
+	// banner already asks sessions missing REQUIRED_SCOPES to sign in again;
+	// this covers a grant that looked complete but wasn't.
+	const handleScopeError = useCallback(() => {
+		store.set(() => ({ needsReauth: true }))
+		toast.error('Cartridge needs updated permissions to save this.', {
+			action: {
+				label: 'Update permissions',
+				onClick: () => loginWithRedirect(user?.handle, returnTo()),
+			},
+		})
+	}, [user?.handle])
 
 	const refresh = useCallback(async () => {
 		const [score, strip] = await Promise.all([
@@ -57,27 +65,15 @@ export function CommunityRatings(props: Props) {
 	// Until Cartridge's prompt records exist there is nothing to rate, only
 	// adjectives to add.
 	const hasPrompts = community.prompts.length > 0
-	const verb = hasPrompts ? 'rate' : 'describe this game'
 
 	let take = null
 	if (authDid) {
 		take = (
-			<div className={'flex flex-col gap-4'}>
-				<YourTake
-					game={game}
-					prompts={community.prompts}
-					onSaved={refresh}
-					onScopeError={handleScopeError} />
-				{needsPermissions && (
-					<Button
-						className={'self-start'}
-						size={'sm'}
-						variant={'outline'}
-						onClick={() => loginWithRedirect(user?.handle, returnTo())}>
-						{`Update permissions to ${verb}`}
-					</Button>
-				)}
-			</div>
+			<YourTake
+				game={game}
+				prompts={community.prompts}
+				onSaved={refresh}
+				onScopeError={handleScopeError} />
 		)
 	} else if (hasPrompts) {
 		// Signed out, only the ratings get a sign-in prompt. "Describe it" is
