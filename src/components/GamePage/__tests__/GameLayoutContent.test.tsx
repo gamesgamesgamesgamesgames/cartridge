@@ -54,8 +54,9 @@ describe('GameLayoutContent parent game', () => {
 	it('shows the parent in the sidebar, labelled by the game type', () => {
 		renderGame({ applicationType: 'remake' })
 
-		const label = screen.getByText('Remake of')
-		expect(label.closest('aside')).not.toBeNull()
+		const heading = screen.getByRole('heading', { name: 'Relationships' })
+		expect(heading.closest('aside')).not.toBeNull()
+		expect(screen.getByText(/Remake of/).closest('aside')).not.toBeNull()
 		expect(screen.getByRole('link', { name: parentGame.name }).closest('aside')).not.toBeNull()
 		expect(screen.queryByText(/DLC for/)).not.toBeInTheDocument()
 	})
@@ -63,6 +64,7 @@ describe('GameLayoutContent parent game', () => {
 	it('still shows the sidebar when the parent is its only entry', () => {
 		renderGame({ applicationType: 'dlc' })
 
-		expect(screen.getByText('DLC for').closest('aside')).not.toBeNull()
+		expect(screen.getByRole('heading', { name: 'Relationships' }).closest('aside')).not.toBeNull()
+		expect(screen.getByText(/DLC for/).closest('aside')).not.toBeNull()
 	})
 })

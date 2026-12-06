@@ -41,14 +41,15 @@ export function ParentGame(props: Props) {
 
 	return (
 		<div>
-			<Header className={'mb-3 text-base md:text-sm'} level={5}>
-				{getParentRelationLabel(applicationType)}
-			</Header>
-			<Link
-				className={'text-sm font-medium text-primary hover:underline'}
-				href={parentGame.href}>
-				{parentGame.name}
-			</Link>
+			<Header className={'mb-3 text-base md:text-sm'} level={5}>{'Relationships'}</Header>
+			<p className={'text-sm'}>
+				{`${getParentRelationLabel(applicationType)} `}
+				<Link
+					className={'font-medium text-primary hover:underline'}
+					href={parentGame.href}>
+					{parentGame.name}
+				</Link>
+			</p>
 		</div>
 	)
 }

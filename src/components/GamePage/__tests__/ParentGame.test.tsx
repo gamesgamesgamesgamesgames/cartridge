@@ -33,17 +33,31 @@ describe('getParentRelationLabel', () => {
 })
 
 describe('ParentGame', () => {
-	it('shows a remake as a remake, not as DLC', () => {
-		render(<ParentGame applicationType={'remake'} parentGame={parentGame} />)
+	it.each([
+		['remake', 'Remake of The Legend of Zelda: Ocarina of Time'],
+		['dlc', 'DLC for The Legend of Zelda: Ocarina of Time'],
+		['port', 'Port of The Legend of Zelda: Ocarina of Time'],
+		['game', 'Related to The Legend of Zelda: Ocarina of Time'],
+		[undefined, 'Related to The Legend of Zelda: Ocarina of Time'],
+	])('for %s, shows "%s" under a Relationships heading', (applicationType, phrase) => {
+		render(<ParentGame applicationType={applicationType} parentGame={parentGame} />)
 
-		expect(screen.getByText('Remake of')).toBeInTheDocument()
-		expect(screen.queryByText(/DLC/)).not.toBeInTheDocument()
-		expect(screen.getByRole('link', { name: parentGame.name })).toHaveAttribute('href', parentGame.href)
+		expect(screen.getByRole('heading', { name: 'Relationships' })).toBeInTheDocument()
+		expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === phrase)).toBeInTheDocument()
 	})
 
-	it('shows DLC as DLC', () => {
-		render(<ParentGame applicationType={'dlc'} parentGame={parentGame} />)
+	it('links only the game name', () => {
+		render(<ParentGame applicationType={'remake'} parentGame={parentGame} />)
 
-		expect(screen.getByText('DLC for')).toBeInTheDocument()
+		const links = screen.getAllByRole('link')
+		expect(links).toHaveLength(1)
+		expect(links[0]).toHaveTextContent(parentGame.name)
+		expect(links[0]).toHaveAttribute('href', parentGame.href)
+	})
+
+	it('does not call a remake DLC', () => {
+		render(<ParentGame applicationType={'remake'} parentGame={parentGame} />)
+
+		expect(screen.queryByText(/DLC/)).not.toBeInTheDocument()
 	})
 })
