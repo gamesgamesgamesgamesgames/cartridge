@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { StarRating } from '@/components/StarRating/StarRating'
 import { getReviewerProfile, type ReviewerProfile } from '@/helpers/getReviewerProfile'
 import { type PopfeedReview } from '@/helpers/lexicons/games/gamesgamesgamesgames/getReviews.defs'
+import { getInitials } from '@/helpers/getInitials'
 
 const POPFEED_BASE = 'https://popfeed.social'
 
@@ -41,9 +42,7 @@ function FullReviewCard(props: {
 						/>
 					)}
 					<AvatarFallback>
-						{(profile.displayName ?? profile.handle ?? '?')
-							.charAt(0)
-							.toUpperCase()}
+						{getInitials(profile.displayName ?? profile.handle)}
 					</AvatarFallback>
 				</Avatar>
 			</Link>
@@ -135,9 +134,7 @@ function CompactReviewCard(props: {
 					/>
 				)}
 				<AvatarFallback className={'text-xs'}>
-					{(profile.displayName ?? profile.handle ?? '?')
-						.charAt(0)
-						.toUpperCase()}
+					{getInitials(profile.displayName ?? profile.handle)}
 				</AvatarFallback>
 			</Avatar>
 

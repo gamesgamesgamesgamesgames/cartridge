@@ -11,6 +11,7 @@ import { type CommunityFeedItem, type GameFeedGame } from '@/helpers/API'
 import { formatLikeCount } from '@/helpers/formatLikeCount'
 import { type ApplicationType } from '@/helpers/lexicons/games/gamesgamesgamesgames/defs.defs'
 import { gameHref } from '@/helpers/gameRoute'
+import { getInitials } from '@/helpers/getInitials'
 
 type Props = Readonly<{
 	game: GameFeedGame
@@ -90,7 +91,7 @@ function SocialProof({ activity }: { activity: CommunityFeedItem[] }) {
 						key={actor.did}
 						className={`flex size-4 items-center justify-center rounded-full text-[8px] font-bold leading-none text-white ring-1 ring-background ${getInitialColor(actor.name)}`}
 						aria-hidden={'true'}>
-						{actor.name.charAt(0).toUpperCase()}
+						{getInitials(actor.name)}
 					</span>
 				))}
 			</div>

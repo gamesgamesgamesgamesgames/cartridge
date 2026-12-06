@@ -7,6 +7,7 @@ import { getBlobUrl } from '@/helpers/getBlobUrl'
 import { parseATURI } from '@/helpers/parseATURI'
 import { resolvePds } from '@/helpers/resolvePds'
 import { type AtUriString } from '@atproto/lex'
+import { getInitials } from '@/helpers/getInitials'
 
 export const alt = 'Profile on Cartridge'
 export const size = { width: 1200, height: 630 }
@@ -141,7 +142,7 @@ export default async function ProfileOGImage({
 								flexShrink: 0,
 							}}>
 							<div style={{ color: '#6a6a80', fontSize: 48 }}>
-								{displayName.charAt(0).toUpperCase()}
+								{getInitials(displayName)}
 							</div>
 						</div>
 					)}

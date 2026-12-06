@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { StudioNav } from '@/components/StudioShell/StudioNav'
 import { store } from '@/store/store'
 import { VerifiedBadge } from '@/components/VerifiedBadge/VerifiedBadge'
+import { getInitials } from '@/helpers/getInitials'
 
 /**
  * The studio's own chrome, sitting under the site header.
@@ -26,7 +27,7 @@ export function StudioBar() {
 	const { user } = useStore(store)
 
 	const displayName = user?.displayName ?? user?.handle ?? ''
-	const initials = displayName ? displayName.slice(0, 2).toUpperCase() : '??'
+	const initials = getInitials(displayName, 2, '??')
 	const profileHref = user?.handle ? `/profile/${user.handle}` : null
 
 	const identity = (

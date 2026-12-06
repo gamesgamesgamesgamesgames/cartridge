@@ -25,6 +25,7 @@ import { isAdmin } from '@/helpers/admin'
 import { isAuthenticated } from '@/helpers/oauth'
 import { logout } from '@/store/actions/logout'
 import { store } from '@/store/store'
+import { getInitials } from '@/helpers/getInitials'
 
 export function UserMenu() {
 	const { user } = useStore(store)
@@ -55,7 +56,7 @@ export function UserMenu() {
 
 	const displayName = user?.displayName ?? user?.handle ?? user?.did ?? ''
 	const handle = user?.handle ?? user?.did ?? ''
-	const initials = displayName ? displayName.slice(0, 2).toUpperCase() : '??'
+	const initials = getInitials(displayName, 2, '??')
 
 	return (
 		<DropdownMenu>
