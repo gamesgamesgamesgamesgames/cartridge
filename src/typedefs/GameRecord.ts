@@ -9,6 +9,7 @@ import {
 	type OrgCreditView,
 } from '@/helpers/lexicons/games/gamesgamesgamesgames/defs.defs'
 import { type AccountType } from '@/constants/ACCOUNT_TYPES'
+import { type ExternalReviewsView } from '@/typedefs/ExternalReviews'
 
 export type VerifiedOwner = {
 	did: string
@@ -22,6 +23,7 @@ export type GameRecord = Omit<GameLexicon, 'media'> & {
 	name: string
 	orgCredits?: OrgCreditView[]
 	actorCredits?: ActorCreditView[]
+	externalReviews?: ExternalReviewsView
 	slug?: string
 	uri: AtUriString
 	verifiedOwner?: VerifiedOwner

@@ -22,6 +22,7 @@ import { ArtworkBackground } from '@/components/GamePage/ArtworkBackground'
 import { ActionBar } from '@/components/GamePage/ActionBar'
 import { ActionBarButtons } from '@/components/GamePage/ActionBarButtons'
 import { GamePageCTA } from '@/components/GamePage/GamePageCTA'
+import { ExternalScores, hasExternalScores } from '@/components/GamePage/ExternalScores'
 import { ParentGame } from '@/components/GamePage/ParentGame'
 import { ReleaseTimeline } from '@/components/GamePage/ReleaseTimeline'
 import { ReviewsTab } from '@/components/GamePage/ReviewsTab'
@@ -130,7 +131,8 @@ export function GameLayoutContent(props: Props) {
 	const hasCredits = Boolean(gameRecord.actorCredits?.length)
 	const hasExternalIds = gameRecord.externalIds && Object.entries(gameRecord.externalIds).some(([k, v]) => k !== '$type' && v != null)
 	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || Boolean(gameRecord.multiplayerModes?.length)
-	const hasSidebar = Boolean(parentGame) || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
+	const hasScores = hasExternalScores(gameRecord.externalReviews)
+	const hasSidebar = Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
 
 	return (
 		<LikeProvider
@@ -361,6 +363,10 @@ export function GameLayoutContent(props: Props) {
 											applicationType={gameRecord.applicationType}
 											parentGame={parentGame}
 										/>
+									)}
+
+									{hasScores && (
+										<ExternalScores externalReviews={gameRecord.externalReviews} />
 									)}
 
 									{/* Time to Beat */}
