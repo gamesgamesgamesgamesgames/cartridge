@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // Local imports
 const queryAPI = vi.fn()
 vi.mock('@/helpers/API', () => ({ queryAPI: (...args: unknown[]) => queryAPI(...args) }))
+const getSession = vi.fn()
+vi.mock('@/helpers/oauth', () => ({ getClient: () => ({ getSession }) }))
 
+import { store } from '@/store/store'
 import {
 	adjectiveLabel,
 	adjectiveTally,
@@ -22,11 +25,15 @@ import {
 	putIsNotReview,
 	putRatings,
 	removeTag,
+	ScopeError,
+	writeErrorMessage,
 	upsertTag,
 } from '@/helpers/communityRatings'
 
 afterEach(() => {
 	queryAPI.mockReset()
+	getSession.mockReset()
+	store.set(() => ({ authDid: null, authScopes: [] }))
 })
 
 function jsonResponse(body: unknown, status = 200) {
@@ -160,5 +167,42 @@ describe('API calls', () => {
 	it('surfaces a failed write', async () => {
 		queryAPI.mockResolvedValue(new Response('bad', { status: 400 }))
 		await expect(putRatings('at://x/games.gamesgamesgamesgames.game/1', [])).rejects.toThrow('putRatings failed (400)')
+	})
+
+	it('refreshes the grant and retries once when a write is refused on scope', async () => {
+		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
+		getSession.mockResolvedValue({ did: 'did:plc:me', scopes: 'atproto repo:community.lexicon.rating.rate' })
+		queryAPI
+			.mockResolvedValueOnce(new Response('{"error":"InsufficientScope"}', { status: 403 }))
+			.mockResolvedValueOnce(jsonResponse({ ratings: [] }))
+
+		await putRatings('at://x/games.gamesgamesgamesgames.game/1', [{ prompt: 'at://c/p/a', value: 7 }])
+
+		expect(getSession).toHaveBeenCalledWith('did:plc:me')
+		expect(queryAPI).toHaveBeenCalledTimes(2)
+		expect(store.state.authScopes).toContain('repo:community.lexicon.rating.rate')
+	})
+
+	it('gives up after one retry with a scope error and a short message', async () => {
+		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
+		getSession.mockRejectedValue(new Error('offline'))
+		queryAPI.mockImplementation(async () => new Response('missing scope repo:at.isnot.review', { status: 500 }))
+
+		const error = await putIsNotReview(
+			{ uri: 'at://x/games.gamesgamesgamesgames.game/1', cid: '', title: 'Celeste', type: 'video-game' },
+			[{ adjective: 'cozy', direction: 1 }],
+		).catch((e: unknown) => e)
+
+		expect(error).toBeInstanceOf(ScopeError)
+		expect(queryAPI).toHaveBeenCalledTimes(2)
+		expect(writeErrorMessage(error)).toMatch(/Sign in again/)
+	})
+
+	it('does not retry ordinary failures', async () => {
+		queryAPI.mockResolvedValue(new Response('value must be a whole number', { status: 400 }))
+		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', []).catch((e: unknown) => e)
+		expect(queryAPI).toHaveBeenCalledTimes(1)
+		expect(error).not.toBeInstanceOf(ScopeError)
+		expect(writeErrorMessage(error)).toBe('Couldn\'t save. Try again.')
 	})
 })

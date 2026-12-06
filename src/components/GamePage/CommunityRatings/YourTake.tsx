@@ -23,6 +23,7 @@ import {
 	putRatings,
 	removeTag,
 	upsertTag,
+	writeErrorMessage,
 } from '@/helpers/communityRatings'
 import { ADJECTIVE_MAX_CHARS } from '@/constants/COMMUNITY_RATINGS'
 
@@ -84,9 +85,9 @@ export function YourTake(props: Props) {
 		try {
 			await putRatings(game.uri, [{ prompt, value }])
 			onSaved()
-		} catch {
+		} catch (error) {
 			setRatings((current) => ({ ...current, [prompt]: previous }))
-			toast.error('Couldn\'t save your rating. Try again.')
+			toast.error(writeErrorMessage(error))
 		} finally {
 			setSavingPrompt(null)
 		}
@@ -107,8 +108,8 @@ export function YourTake(props: Props) {
 			await putIsNotReview(subject, tags)
 			setSavedTags(tags)
 			onSaved()
-		} catch {
-			toast.error('Couldn\'t save. Try again.')
+		} catch (error) {
+			toast.error(writeErrorMessage(error))
 		} finally {
 			setSavingTags(false)
 		}

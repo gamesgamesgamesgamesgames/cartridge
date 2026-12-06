@@ -1,5 +1,8 @@
 // Local imports
 import { queryAPI } from '@/helpers/API'
+import { getClient } from '@/helpers/oauth'
+import { store } from '@/store/store'
+import { toScopeList } from '@/helpers/grantedScopes'
 import {
 	ADJECTIVE_MAX_CHARS,
 	COMMUNITY_XRPC,
@@ -224,32 +227,82 @@ export async function getViewerOpinions(uri: string): Promise<ViewerOpinions> {
 	return resp.json()
 }
 
+/** A write the session wasn't allowed to make. */
+export class ScopeError extends Error {
+	constructor(message: string) {
+		super(message)
+		this.name = 'ScopeError'
+	}
+}
+
+/**
+ * True when a failed write looks like a missing scope rather than bad input.
+ * The new procedures sit in G5 permission sets, which a grant only picks up at
+ * its next token refresh, so a write can be refused for a while after deploy.
+ */
+export function isScopeFailure(status: number, body: string): boolean {
+	return status === 401 || status === 403 || /scope/iu.test(body)
+}
+
+/**
+ * Ask HappyView for the session's current scopes (it refreshes the grant on
+ * its side) and keep the store in step. Never throws.
+ */
+export async function refreshGrantedScopes(): Promise<void> {
+	const did = store.state.authDid
+	if (!did) return
+	try {
+		const { scopes } = await getClient().getSession(did)
+		store.set(() => ({ authScopes: toScopeList(scopes) }))
+	} catch {
+		// Keep the scopes we had; the retry will tell us if they're enough.
+	}
+}
+
+/** POST a community write; on a scope failure, refresh once and retry. */
+async function postWrite(method: string, body: unknown): Promise<void> {
+	const send = () => queryAPI(`/xrpc/${method}`, {
+		isAuthenticated: true,
+		method: 'POST',
+		body: JSON.stringify(body),
+	})
+
+	let resp = await send()
+	if (resp.ok) return
+
+	let text = await resp.text()
+	if (isScopeFailure(resp.status, text)) {
+		await refreshGrantedScopes()
+		resp = await send()
+		if (resp.ok) return
+		text = await resp.text()
+		if (isScopeFailure(resp.status, text)) {
+			throw new ScopeError(`${method} refused (${resp.status}): ${text}`)
+		}
+	}
+
+	throw new Error(`${method} failed (${resp.status}): ${text}`)
+}
+
 /** Set one or more ratings. A null value removes that prompt's rating. */
 export async function putRatings(
 	subject: string,
 	ratings: { prompt: string; value: number | null }[],
 ): Promise<void> {
-	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.putRatings}`, {
-		isAuthenticated: true,
-		method: 'POST',
-		body: JSON.stringify({
-			subject,
-			ratings: ratings.map(({ prompt, value }) => (value == null ? { prompt } : { prompt, value })),
-		}),
+	await postWrite(COMMUNITY_XRPC.putRatings, {
+		subject,
+		ratings: ratings.map(({ prompt, value }) => (value == null ? { prompt } : { prompt, value })),
 	})
-	if (!resp.ok) {
-		throw new Error(`putRatings failed (${resp.status}): ${await resp.text()}`)
-	}
 }
 
 /** Save the viewer's is/not review. An empty tag list deletes it. */
 export async function putIsNotReview(subject: IsNotSubject, tags: IsNotTag[]): Promise<void> {
-	const resp = await queryAPI(`/xrpc/${COMMUNITY_XRPC.putIsNotReview}`, {
-		isAuthenticated: true,
-		method: 'POST',
-		body: JSON.stringify({ subject, tags, locale: IS_NOT_LOCALE }),
-	})
-	if (!resp.ok) {
-		throw new Error(`putIsNotReview failed (${resp.status}): ${await resp.text()}`)
-	}
+	await postWrite(COMMUNITY_XRPC.putIsNotReview, { subject, tags, locale: IS_NOT_LOCALE })
+}
+
+/** The toast for a failed write. */
+export function writeErrorMessage(error: unknown): string {
+	return error instanceof ScopeError
+		? 'Cartridge can\'t save this yet. Sign in again to update permissions.'
+		: 'Couldn\'t save. Try again.'
 }
