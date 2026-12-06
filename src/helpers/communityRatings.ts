@@ -283,11 +283,27 @@ export class ScopeError extends Error {
  * True when a failed write looks like a missing scope rather than bad input.
  * The new procedures sit in G5 permission sets, which a grant only picks up at
  * its next token refresh, so a write can be refused for a while after deploy.
- * HappyView returns a PDS refusal from a script as a 500 `script_error` whose
- * message carries the PDS's InsufficientScope, so the text is matched too.
  */
 export function isScopeFailure(status: number, body: string): boolean {
-	return status === 401 || status === 403 || /scope/iu.test(body)
+	return status === 401 || status === 403 || /scope/iu.test(body) || isWrappedPdsRefusal(body)
+}
+
+/**
+ * HappyView reports a PDS refusal inside a script as a 500 `script_error`, and
+ * may drop the PDS's body ("PDS createRecord failed: PDS error: 403
+ * Forbidden"). Treat a wrapped 401 or 403 as a scope failure too.
+ */
+function isWrappedPdsRefusal(body: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(body)
+		if (!parsed || typeof parsed !== 'object') return false
+		const { error, message } = parsed as { error?: unknown, message?: unknown }
+		return error === 'script_error'
+			&& typeof message === 'string'
+			&& /\bPDS\b[^\n]*\b40[13]\b/u.test(message)
+	} catch {
+		return false
+	}
 }
 
 /**

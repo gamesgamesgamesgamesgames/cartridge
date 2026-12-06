@@ -277,8 +277,30 @@ describe('isScopeFailure', () => {
 		expect(error).toBeInstanceOf(ScopeError)
 	})
 
+	it('matches a script_error whose PDS 403 lost its body', () => {
+		// HappyView's pds_error can format the failure without the PDS body (HAP-677).
+		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 403 Forbidden'))).toBe(true)
+		expect(isScopeFailure(500, wrapped('PDS putRecord failed: PDS error: 401 Unauthorized'))).toBe(true)
+	})
+
+	it('retries and raises ScopeError for the body-less variant', async () => {
+		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
+		getSession.mockRejectedValue(new Error('offline'))
+		queryAPI.mockImplementation(async () => new Response(
+			wrapped('PDS createRecord failed: PDS error: 403 Forbidden'),
+			{ status: 500 },
+		))
+
+		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', [{ prompt: 'at://c/p/a', value: 7 }])
+			.catch((e: unknown) => e)
+
+		expect(error).toBeInstanceOf(ScopeError)
+		expect(queryAPI).toHaveBeenCalledTimes(2)
+	})
+
 	it('ignores other script errors', () => {
 		expect(isScopeFailure(500, wrapped('attempt to index a nil value (local \'prompt\')'))).toBe(false)
+		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 400 Bad Request'))).toBe(false)
 		expect(isScopeFailure(500, 'internal error')).toBe(false)
 	})
 })
