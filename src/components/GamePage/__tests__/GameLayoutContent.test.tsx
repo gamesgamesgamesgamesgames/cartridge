@@ -68,3 +68,24 @@ describe('GameLayoutContent parent game', () => {
 		expect(screen.getByText(/DLC for/).closest('aside')).not.toBeNull()
 	})
 })
+
+describe('GameLayoutContent scores', () => {
+	it('shows Metacritic and Steam scores in the sidebar', () => {
+		renderGame({
+			externalReviews: {
+				metacritic: { score: 94, url: 'https://www.metacritic.com/game/3ds/the-legend-of-zelda-ocarina-of-time-3d' },
+				steam: { scoreLabel: 'Very Positive', score: 8, count: 1200, percentPositive: 91, steamId: '1' },
+			},
+		})
+
+		expect(screen.getByRole('heading', { name: 'Scores' }).closest('aside')).not.toBeNull()
+		expect(screen.getByRole('link', { name: 'Metascore 94 on Metacritic' }).closest('aside')).not.toBeNull()
+		expect(screen.getByText('91% of 1,200 reviews').closest('aside')).not.toBeNull()
+	})
+
+	it('has no Scores section without the data', () => {
+		renderGame({})
+
+		expect(screen.queryByRole('heading', { name: 'Scores' })).not.toBeInTheDocument()
+	})
+})
