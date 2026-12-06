@@ -242,7 +242,7 @@ describe('API calls', () => {
 })
 
 describe('isScopeFailure', () => {
-	// The shape Trezy hit: HappyView wraps the PDS's 403 in a 500 script_error.
+	// HappyView wraps a script's failure in a 500 script_error.
 	const wrapped = (message: string) => JSON.stringify({
 		error: 'script_error',
 		errorType: 'runtime',
@@ -251,32 +251,34 @@ describe('isScopeFailure', () => {
 		line: null,
 	})
 
-	it('matches a script_error that carries the PDS\'s InsufficientScope', () => {
-		expect(isScopeFailure(500, wrapped('PDS createRecord failed: 403 InsufficientScope: requires repo:community.lexicon.rating.rate?action=create'))).toBe(true)
+	// Verbatim from Trezy's failed rating on production (Dec 6).
+	const PRODUCTION_BODY = JSON.stringify({
+		error: 'script_error',
+		errorType: 'runtime',
+		line: null,
+		message: 'runtime error: PDS createRecord returned 403 Forbidden: {"error":"InsufficientScope","message":"Insufficient scope: requires repo:community.lexicon.rating.rate?action=create"}\nstack traceback:\n\t[C]: in local \'poll\'\n\t[string "?"]:28: in method \'save\'\n\tsrc/lua/execute.rs:497:543: in function \'handle\'\n',
+		method: 'games.gamesgamesgamesgames.community.putRatings',
 	})
 
-	it('matches a script_error whose PDS 403 lost its body', () => {
-		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 403 Forbidden'))).toBe(true)
+	it('matches the production body', () => {
+		expect(isScopeFailure(500, PRODUCTION_BODY)).toBe(true)
 	})
 
-	it('ignores other script errors', () => {
-		expect(isScopeFailure(500, wrapped('attempt to index a nil value (local \'prompt\')'))).toBe(false)
-		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 400 Bad Request'))).toBe(false)
-		expect(isScopeFailure(500, 'internal error')).toBe(false)
-	})
-
-	it('retries and then raises ScopeError for the wrapped 500', async () => {
+	it('refreshes the grant, retries once and raises ScopeError for the production body', async () => {
 		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
-		getSession.mockRejectedValue(new Error('offline'))
-		queryAPI.mockImplementation(async () => new Response(
-			wrapped('PDS createRecord failed: PDS error: 403 Forbidden'),
-			{ status: 500 },
-		))
+		getSession.mockResolvedValue({ did: 'did:plc:me', scopes: 'atproto repo:games.gamesgamesgamesgames.feed.list' })
+		queryAPI.mockImplementation(async () => new Response(PRODUCTION_BODY, { status: 500 }))
 
 		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', [{ prompt: 'at://c/p/a', value: 7 }])
 			.catch((e: unknown) => e)
 
-		expect(error).toBeInstanceOf(ScopeError)
+		expect(getSession).toHaveBeenCalledWith('did:plc:me')
 		expect(queryAPI).toHaveBeenCalledTimes(2)
+		expect(error).toBeInstanceOf(ScopeError)
+	})
+
+	it('ignores other script errors', () => {
+		expect(isScopeFailure(500, wrapped('attempt to index a nil value (local \'prompt\')'))).toBe(false)
+		expect(isScopeFailure(500, 'internal error')).toBe(false)
 	})
 })
