@@ -216,6 +216,9 @@ describe('CommunityRatings', () => {
 
 		fireEvent.change(first, { target: { value: 'c' } })
 		expect(screen.getAllByRole('textbox')).toHaveLength(2)
+		// The same field stays mounted, so typing carries on without losing focus.
+		expect(first.isConnected).toBe(true)
+		expect(screen.getAllByRole('textbox')[0]).toBe(first)
 		fireEvent.change(first, { target: { value: 'cozy' } })
 		expect(screen.getAllByRole('textbox')).toHaveLength(2)
 

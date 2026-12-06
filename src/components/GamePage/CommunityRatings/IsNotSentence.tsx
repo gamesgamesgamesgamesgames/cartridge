@@ -46,7 +46,8 @@ function InlineSlot(props: Readonly<{ text: string; hint?: string; className?: s
 				data-testid={hint === undefined ? undefined : 'adjective-hint'}
 				className={cn(
 					'col-start-1 row-start-1 whitespace-pre',
-					showHint ? 'text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500' : 'invisible',
+					// Clearly a placeholder: lighter, regular weight, italic.
+					showHint ? 'font-normal italic text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500' : 'invisible',
 				)}>
 				{text || hint}
 				{'​'}
@@ -106,26 +107,35 @@ function DirectionSelect(props: Readonly<{
 	)
 }
 
-/** One adjective slot. Empty, it shows a hint from GAME_ADJECTIVES that cycles until focused. */
+/**
+ * One adjective slot. Empty, it shows either a hint from GAME_ADJECTIVES that
+ * cycles until focused (only in a new review's first slot), or a plain blank.
+ */
 function AdjectiveSlot(props: Readonly<{
 	value: string
 	label: string
-	/** Where this slot's hint starts in GAME_ADJECTIVES. */
-	hintStart: number
+	/** Show a cycling hint while empty. Without one, an empty slot is a blank. */
+	withHint: boolean
 	disabled?: boolean
 	onChange: (adjective: string) => void
 	onBlur: () => void
 	onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
 }>) {
-	const { value, label, hintStart, disabled, onChange, onBlur, onKeyDown } = props
+	const { value, label, withHint, disabled, onChange, onBlur, onKeyDown } = props
 	const [focused, setFocused] = useState(false)
-	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, focused || value !== '', hintStart)
+	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, !withHint || focused || value !== '')
 
 	return (
 		<InlineSlot
 			text={value}
-			hint={hint}
-			className={cn('border-b font-semibold focus-within:border-b-2', value ? 'border-foreground' : 'border-muted-foreground')}>
+			hint={withHint ? hint : undefined}
+			className={cn(
+				'font-semibold',
+				value
+					? 'border-b border-foreground focus-within:border-b-2'
+					// An empty blank: a fixed-width dashed rule, so it reads as "type here".
+					: cn('border-b-2 border-dashed border-muted-foreground', !withHint && 'min-w-16'),
+			)}>
 			<input
 				aria-label={label}
 				autoCapitalize={'none'}
@@ -147,12 +157,16 @@ function AdjectiveSlot(props: Readonly<{
 
 /**
  * The viewer's is/not review as one English list: "Celeste is really tough,
- * heartfelt, not long, and …". The trailing empty slot counts as the last item
- * while it's shown; typing into it adds another.
+ * heartfelt and not long". The user's words are full strength. The trailing
+ * blank and the words around it (", and", the full stop) are dimmed until it
+ * has text, so the sentence that would be submitted reads on its own.
  */
 export function IsNotSentence(props: Props) {
 	const { name, slots, disabled, onChange, onSubmit } = props
-	const count = slots.length
+	const lastIndex = slots.length - 1
+	// Filled items are punctuated as a list of their own; the blank after them
+	// is a pending extra item.
+	const filledCount = lastIndex
 
 	function update(index: number, patch: Partial<IsNotTag>) {
 		onChange(withTrailingSlot(slots.map((slot, i) => (i === index ? { ...slot, ...patch } : slot))))
@@ -166,51 +180,70 @@ export function IsNotSentence(props: Props) {
 		else onSubmit()
 	}
 
+	function item(slot: IsNotTag, index: number, after: ReactNode) {
+		const filled = slot.adjective.trim() !== ''
+		const last = index === lastIndex
+		const modifier = directionModifier(slot.direction)
+		return (
+			// No break inside an item, or before its comma or full stop.
+			<span className={'group/item whitespace-nowrap'}>
+				<DirectionSelect
+					value={slot.direction}
+					disabled={disabled}
+					onChange={(direction) => update(index, { direction })}
+				/>
+				<AdjectiveSlot
+					value={slot.adjective}
+					// The sentence so far, stable while typing: "Celeste is really".
+					label={`${name} is${modifier ? ` ${modifier}` : ''}`}
+					// Hints only while nothing is filled in; after that a hint would
+					// read as a word the user is about to submit.
+					withHint={filledCount === 0}
+					disabled={disabled}
+					onChange={(adjective) => update(index, { adjective })}
+					onBlur={() => onChange(dropEmptySlots(slots))}
+					onKeyDown={(event) => handleKeyDown(event, index)}
+				/>
+				{!last && filled && (
+					<button
+						type={'button'}
+						aria-label={`Remove ${slot.adjective}`}
+						className={'ml-0.5 inline-flex size-4 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:text-foreground focus-visible:text-foreground'}
+						disabled={disabled}
+						onClick={() => onChange(dropEmptySlots(slots.filter((_, i) => i !== index)))}>
+						<X aria-hidden={'true'} className={'size-3'} />
+					</button>
+				)}
+				{after}
+			</span>
+		)
+	}
+
+	// What joins the blank to the filled items: " and" after one, ", and" after more.
+	const pendingJoiner = listJoiner(filledCount, filledCount + 1).trimEnd()
+
 	return (
 		<p className={'text-base leading-loose break-words'}>
 			<span className={'font-semibold'}>{name}</span>{' is '}
+			{/*
+			  One keyed list, and every entry is [joiner, item] in the same shape,
+			  so a slot keeps its field (and focus) as it goes from blank to filled.
+			*/}
 			{slots.map((slot, index) => {
-				const filled = slot.adjective.trim() !== ''
-				const last = index === count - 1
-				// The comma before the next item stays glued to this one.
-				const comma = listJoiner(index + 1, count).startsWith(',') ? ',' : ''
-				const before = listJoiner(index, count).replace(/^,/u, '')
-				const modifier = directionModifier(slot.direction)
+				const pending = index === lastIndex
+				const before = listJoiner(index, filledCount).replace(/^,/u, '')
+				const joiner = pending
+					? (pendingJoiner
+						? <span data-testid={'pending-joiner'} className={'text-muted-foreground'}>{`${pendingJoiner} `}</span>
+						: null)
+					: (before || null)
+				const after = pending
+					? <span data-testid={'pending-stop'} className={'text-muted-foreground'}>{'.'}</span>
+					: (index + 1 < filledCount && listJoiner(index + 1, filledCount).startsWith(',') ? ',' : null)
 				return (
 					<Fragment key={index}>
-						{before && (before.includes('and')
-							? <>{' '}<span className={'text-muted-foreground'}>{'and'}</span>{' '}</>
-							: ' ')}
-						{/* No break inside an item, or before its comma or full stop. */}
-						<span className={'group/item whitespace-nowrap'}>
-							<DirectionSelect
-								value={slot.direction}
-								disabled={disabled}
-								onChange={(direction) => update(index, { direction })}
-							/>
-							<AdjectiveSlot
-								value={slot.adjective}
-								// The sentence so far, stable while typing: "Celeste is really".
-								label={`${name} is${modifier ? ` ${modifier}` : ''}`}
-								// Each new slot starts well away from the last one's hint.
-								hintStart={index * 37}
-								disabled={disabled}
-								onChange={(adjective) => update(index, { adjective })}
-								onBlur={() => onChange(dropEmptySlots(slots))}
-								onKeyDown={(event) => handleKeyDown(event, index)}
-							/>
-							{!last && filled && (
-								<button
-									type={'button'}
-									aria-label={`Remove ${slot.adjective}`}
-									className={'ml-0.5 inline-flex size-4 items-center justify-center rounded-sm align-middle text-muted-foreground/60 hover:text-foreground focus-visible:text-foreground'}
-									disabled={disabled}
-									onClick={() => onChange(dropEmptySlots(slots.filter((_, i) => i !== index)))}>
-									<X aria-hidden={'true'} className={'size-3'} />
-								</button>
-							)}
-							{last ? '.' : comma}
-						</span>
+						{joiner}
+						{item(slot, index, after)}
 					</Fragment>
 				)
 			})}

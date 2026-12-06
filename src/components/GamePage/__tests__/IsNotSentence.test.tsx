@@ -64,13 +64,17 @@ describe('IsNotSentence', () => {
 			unmount()
 			return out
 		}
-		const hintAt = (index: number) => GAME_ADJECTIVES[(index * 37) % GAME_ADJECTIVES.length]
-		// The trailing empty slot counts as the last item, showing its hint.
-		expect(text(withTrailingSlot([]))).toBe(`Portal 2 is ${hintAt(0)}.`)
-		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }])))
-			.toBe(`Portal 2 is witty and ${hintAt(1)}.`)
+		// A new review: one slot, with the cycling hint and a pending full stop.
+		expect(text(withTrailingSlot([]))).toBe(`Portal 2 is ${GAME_ADJECTIVES[0]}.`)
+		// After that the trailing blank is empty, and its joiner is pending.
+		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }]))).toBe('Portal 2 is witty and .')
 		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }, { adjective: 'long', direction: -1 }])))
-			.toBe(`Portal 2 is witty, not long, and ${hintAt(2)}.`)
+			.toBe('Portal 2 is witty and not long, and .')
+		expect(text(withTrailingSlot([
+			{ adjective: 'witty', direction: 1 },
+			{ adjective: 'clever', direction: 2 },
+			{ adjective: 'long', direction: -1 },
+		]))).toBe('Portal 2 is witty, really clever, and not long, and .')
 		expect(text([{ adjective: 'witty', direction: 2 }])).toBe('Portal 2 is really witty.')
 
 		renderSentence()
@@ -103,10 +107,27 @@ describe('IsNotSentence', () => {
 		expect(screen.getAllByTestId('adjective-hint')).toHaveLength(1)
 	})
 
-	it('starts each new slot on a different hint', () => {
-		renderSentence(withTrailingSlot([{ adjective: GAME_ADJECTIVES[0], direction: 1 }]))
-		expect(hint()).not.toBe(GAME_ADJECTIVES[0])
+	it('stops hinting once one adjective is filled: the next slot is a plain blank', () => {
+		renderSentence(withTrailingSlot([{ adjective: 'witty', direction: 1 }]))
+		expect(screen.queryAllByTestId('adjective-hint')).toHaveLength(0)
+		const blank = screen.getAllByRole('textbox').at(-1)!.parentElement!
+		expect(blank.className).toMatch(/border-dashed/u)
+		expect(blank.className).toMatch(/min-w-16/u)
+		act(() => vi.advanceTimersByTime(PLACEHOLDER_INTERVAL_MS * 3))
+		expect(blank.textContent).toBe('\u200b')
 	})
+
+	it('dims the blank\'s joiner and full stop, but not the user\'s words', () => {
+		const { container } = renderSentence(withTrailingSlot([{ adjective: 'witty', direction: 1 }, { adjective: 'long', direction: -1 }]))
+		expect(screen.getByTestId('pending-joiner')).toHaveTextContent(', and')
+		expect(screen.getByTestId('pending-joiner')).toHaveClass('text-muted-foreground')
+		expect(screen.getByTestId('pending-stop')).toHaveClass('text-muted-foreground')
+		for (const input of screen.getAllByRole('textbox').slice(0, 2)) {
+			expect(input.parentElement?.className).not.toMatch(/muted/u)
+		}
+		expect(container.querySelector('p')?.className).not.toMatch(/muted/u)
+	})
+
 
 	it('draws no underline under the direction words', () => {
 		renderSentence()
@@ -116,7 +137,7 @@ describe('IsNotSentence', () => {
 	})
 
 	it('names the draft field by its sentence, not by the cycling hint', () => {
-		renderSentence()
+		renderSentence(withTrailingSlot([]))
 		const input = screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!
 		expect(input).not.toHaveAttribute('placeholder')
 		expect(lastHint()).toHaveAttribute('aria-hidden', 'true')
