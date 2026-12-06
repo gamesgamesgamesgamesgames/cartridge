@@ -9,6 +9,9 @@ import {
 	ExternalScores,
 	formatSteamCounts,
 	hasExternalScores,
+	METACRITIC_LOGO_SRC,
+	METASCORE_COLORS,
+	metascoreBand,
 	usableMetacritic,
 } from '@/components/GamePage/ExternalScores'
 import { type ExternalReviewsView } from '@/typedefs/ExternalReviews'
@@ -38,7 +41,60 @@ describe('usableMetacritic', () => {
 	})
 })
 
+describe('metascoreBand', () => {
+	it.each([
+		[100, 'green'],
+		[75, 'green'],
+		[74, 'yellow'],
+		[50, 'yellow'],
+		[49, 'red'],
+		[1, 'red'],
+	] as const)('puts a Metascore of %i in the %s band', (score, band) => {
+		expect(metascoreBand(score)).toBe(band)
+	})
+
+	it("uses the guidelines' colours", () => {
+		expect(METASCORE_COLORS).toEqual({ green: '#66CC33', yellow: '#FFCC33', red: '#FF0000' })
+	})
+})
+
 describe('ExternalScores', () => {
+	it.each([
+		[95, 'green', '#66CC33'],
+		[62, 'yellow', '#FFCC33'],
+		[38, 'red', '#FF0000'],
+	])('colours a Metascore of %i %s', (score, band, hex) => {
+		render(<ExternalScores externalReviews={{ metacritic: { score, url: 'https://www.metacritic.com/game/x' } }} />)
+
+		const badge = screen.getByTestId('metascore-badge')
+		expect(badge).toHaveTextContent(String(score))
+		expect(badge).toHaveAttribute('data-band', band)
+		expect(badge.style.backgroundColor.toUpperCase()).toBe(hex)
+	})
+
+	it('links the badge and the Metacritic logo to the game on Metacritic', () => {
+		render(<ExternalScores externalReviews={both} />)
+
+		const link = screen.getByRole('link', { name: 'Metascore 95 on Metacritic' })
+		expect(link).toHaveAttribute('href', 'https://www.metacritic.com/game/pc/portal-2')
+		expect(link).toContainElement(screen.getByTestId('metascore-badge'))
+
+		const logo = link.querySelector('img')
+		expect(logo).not.toBeNull()
+		expect(logo).toHaveAttribute('src', METACRITIC_LOGO_SRC)
+	})
+
+	it('spells Metacritic and Metascore with only the M capitalized', () => {
+		const { container } = render(<ExternalScores externalReviews={both} />)
+
+		expect(screen.getByText('Metacritic')).toBeInTheDocument()
+		const labels = [container.textContent ?? '', ...Array.from(container.querySelectorAll('[aria-label]'), (el) => el.getAttribute('aria-label') ?? '')].join(' ')
+		expect(labels).toContain('Metascore')
+		for (const word of labels.match(/meta(critic|score)/gi) ?? []) {
+			expect(['Metacritic', 'Metascore']).toContain(word)
+		}
+	})
+
 	it('shows the Metascore linking to Metacritic and the Steam summary with counts', () => {
 		render(<ExternalScores externalReviews={both} />)
 
