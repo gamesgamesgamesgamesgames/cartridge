@@ -169,10 +169,20 @@ describe('CommunityRatings', () => {
 		expect(overall).toHaveAttribute('aria-valuenow', '8')
 	})
 
-	it('offers only adjectives until Cartridge\'s prompts exist', () => {
+	it('hides "Describe it" from signed-out visitors but keeps what people say', () => {
+		render(<CommunityRatings game={GAME} initialScore={{ ...SCORE, prompts: [] }} initialAdjectives={ADJECTIVES} />)
+		expect(screen.queryByRole('heading', { name: 'Describe it' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: /sign in/iu })).not.toBeInTheDocument()
+		expect(screen.getByText('cozy')).toBeInTheDocument()
+	})
+
+	it('offers only the sentence until Cartridge\'s prompts exist', async () => {
+		signIn(FULL_SCOPES)
 		render(<CommunityRatings game={GAME} initialScore={{ ...SCORE, prompts: [] }} initialAdjectives={ADJECTIVES} />)
 		expect(screen.getByRole('heading', { name: 'Describe it' })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: 'Sign in to describe it' })).toBeInTheDocument()
+		expect(await screen.findByRole('textbox', { name: 'Celeste is' })).toBeInTheDocument()
+		expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 	})
 
 	it('prefills, saves and removes the viewer\'s rating, then refreshes the score', async () => {
@@ -195,19 +205,21 @@ describe('CommunityRatings', () => {
 		expect(api.putRatings).toHaveBeenLastCalledWith(GAME.uri, [{ prompt: OVERALL, value: null }])
 	})
 
-	it('adds adjectives, flips one to "not", and saves the review', async () => {
+	it('builds the review as a sentence and saves it', async () => {
 		signIn(FULL_SCOPES)
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
-		await screen.findByRole('slider', { name: 'Overall' })
+		const draft = await screen.findByRole('textbox', { name: 'Celeste is' })
+		await waitFor(() => expect(draft).not.toBeDisabled())
 
-		const input = screen.getByRole('textbox', { name: 'Adjective' })
-		fireEvent.change(input, { target: { value: 'cozy' } })
-		fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-		fireEvent.change(input, { target: { value: 'long' } })
-		fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-		fireEvent.click(screen.getByRole('button', { name: 'Is long. Switch' }))
-		expect(screen.getByText('not long')).toBeInTheDocument()
+		fireEvent.change(draft, { target: { value: 'cozy' } })
+		fireEvent.keyDown(draft, { key: 'Enter' })
+		expect(screen.getByRole('textbox', { name: 'Celeste is' })).toHaveValue('')
+		expect(screen.getByRole('textbox', { name: 'Edit cozy' })).toHaveValue('cozy')
 
+		fireEvent.change(screen.getByRole('combobox', { name: 'How much' }), { target: { value: '-1' } })
+		fireEvent.change(screen.getByRole('textbox', { name: 'Celeste is not' }), { target: { value: 'long' } })
+
+		// The unsaved draft is saved too.
 		await act(async () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 		})
@@ -218,5 +230,31 @@ describe('CommunityRatings', () => {
 			[{ adjective: 'cozy', direction: 1 }, { adjective: 'long', direction: -1 }],
 		)
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument())
+	})
+
+	it('edits, reweights and removes adjectives from a saved review', async () => {
+		api.getViewerOpinions.mockResolvedValue({
+			ratings: [],
+			isNotReviews: [{ uri: 'at://did:plc:me/at.isnot.review/1', locale: 'en', tags: [
+				{ adjective: 'cozy', direction: 1 },
+				{ adjective: 'long', direction: -1 },
+			] }],
+		})
+		signIn(FULL_SCOPES)
+		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
+
+		const cozy = await screen.findByDisplayValue('cozy')
+		fireEvent.change(screen.getByRole('combobox', { name: 'How much Celeste is cozy' }), { target: { value: '2' } })
+		fireEvent.change(cozy, { target: { value: 'snug' } })
+		fireEvent.blur(cozy)
+		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+		})
+		expect(api.putIsNotReview).toHaveBeenCalledWith(
+			expect.anything(),
+			[{ adjective: 'snug', direction: 2 }],
+		)
 	})
 })

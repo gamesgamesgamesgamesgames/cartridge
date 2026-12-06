@@ -1,31 +1,29 @@
 'use client'
 
 // Module imports
-import { Loader2, X } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 // Local imports
 import { Button } from '@/components/ui/button'
 import { Header } from '@/components/Header/Header'
 import { HalfStarInput } from '@/components/GamePage/CommunityRatings/HalfStarInput'
-import { Input } from '@/components/ui/input'
+import { IsNotSentence } from '@/components/GamePage/CommunityRatings/IsNotSentence'
 import { cn } from '@/lib/utils'
 import {
 	buildIsNotSubject,
 	cleanAdjective,
-	flipDirection,
 	getViewerOpinions,
 	type IsNotTag,
 	pickOwnReview,
 	type PromptSummary,
 	putIsNotReview,
 	putRatings,
-	removeTag,
+	renameTag,
 	upsertTag,
 	ScopeError,
 } from '@/helpers/communityRatings'
-import { ADJECTIVE_MAX_CHARS } from '@/constants/COMMUNITY_RATINGS'
 
 export type YourTakeGame = Readonly<{
 	uri: string
@@ -40,6 +38,14 @@ type Props = Readonly<{
 	/** A write was refused on scope even after a refresh and retry. */
 	onScopeError: () => void
 }>
+
+const EMPTY_DRAFT: IsNotTag = { adjective: '', direction: 1 }
+
+/** The tags plus the draft, if the draft is a usable adjective. */
+function withDraft(tags: IsNotTag[], draft: IsNotTag) {
+	const adjective = cleanAdjective(draft.adjective)
+	return adjective ? upsertTag(tags, adjective, draft.direction) : tags
+}
 
 function sameTags(a: IsNotTag[], b: IsNotTag[]) {
 	return a.length === b.length
@@ -56,7 +62,7 @@ export function YourTake(props: Props) {
 
 	const [savedTags, setSavedTags] = useState<IsNotTag[]>([])
 	const [tags, setTags] = useState<IsNotTag[]>([])
-	const [draft, setDraft] = useState('')
+	const [draft, setDraft] = useState<IsNotTag>(EMPTY_DRAFT)
 	const [savingTags, setSavingTags] = useState(false)
 
 	useEffect(() => {
@@ -96,20 +102,20 @@ export function YourTake(props: Props) {
 		}
 	}, [game.uri, onSaved, onScopeError, ratings])
 
-	const handleAdd = useCallback((event: FormEvent) => {
-		event.preventDefault()
-		const adjective = cleanAdjective(draft)
-		if (!adjective) return
-		setTags((current) => upsertTag(current, adjective, 1))
-		setDraft('')
+	const handleCommit = useCallback(() => {
+		setTags((current) => withDraft(current, draft))
+		setDraft(EMPTY_DRAFT)
 	}, [draft])
 
 	const handleSaveTags = useCallback(async () => {
 		setSavingTags(true)
 		try {
+			const next = withDraft(tags, draft)
 			const subject = await buildIsNotSubject(game)
-			await putIsNotReview(subject, tags)
-			setSavedTags(tags)
+			await putIsNotReview(subject, next)
+			setTags(next)
+			setSavedTags(next)
+			setDraft(EMPTY_DRAFT)
 			onSaved()
 		} catch (error) {
 			if (error instanceof ScopeError) onScopeError()
@@ -117,9 +123,9 @@ export function YourTake(props: Props) {
 		} finally {
 			setSavingTags(false)
 		}
-	}, [game, onSaved, onScopeError, tags])
+	}, [draft, game, onSaved, onScopeError, tags])
 
-	const dirty = !sameTags(tags, savedTags)
+	const dirty = !sameTags(withDraft(tags, draft), savedTags)
 
 	return (
 		<div className={'flex flex-col gap-5'}>
@@ -151,53 +157,20 @@ export function YourTake(props: Props) {
 					<Header className={'text-sm md:text-xs'} level={6}>{'Describe it'}</Header>
 				)}
 
-				{tags.length > 0 && (
-					<ul className={'flex flex-wrap gap-1.5'}>
-						{tags.map((tag) => (
-							<li
-								key={tag.adjective.toLowerCase()}
-								className={cn(
-									'flex items-center rounded-full border text-sm',
-									tag.direction < 0
-										? 'border-border text-muted-foreground'
-										: 'border-primary/40 bg-primary/10',
-								)}>
-								<button
-									type={'button'}
-									className={'rounded-l-full py-0.5 pr-1 pl-2.5 hover:underline'}
-									aria-label={`${tag.direction < 0 ? 'Is not' : 'Is'} ${tag.adjective}. Switch`}
-									onClick={() => setTags((current) => upsertTag(current, tag.adjective, flipDirection(tag.direction)))}>
-									{tag.direction < 0 ? `not ${tag.adjective}` : tag.adjective}
-								</button>
-								<button
-									type={'button'}
-									className={'rounded-r-full py-1 pr-2 pl-0.5 opacity-60 hover:opacity-100'}
-									aria-label={`Remove ${tag.adjective}`}
-									onClick={() => setTags((current) => removeTag(current, tag.adjective))}>
-									<X aria-hidden={'true'} className={'size-3'} />
-								</button>
-							</li>
-						))}
-					</ul>
-				)}
-
-				<form className={'flex gap-2'} onSubmit={handleAdd}>
-					<Input
-						aria-label={'Adjective'}
-						className={'h-8 text-sm'}
-						maxLength={ADJECTIVE_MAX_CHARS}
-						placeholder={'Add an adjective'}
-						value={draft}
-						onChange={(event) => setDraft(event.target.value)}
-					/>
-					<Button
-						type={'submit'}
-						size={'sm'}
-						variant={'outline'}
-						disabled={!cleanAdjective(draft)}>
-						{'Add'}
-					</Button>
-				</form>
+				<IsNotSentence
+					name={game.name}
+					tags={tags}
+					draft={draft}
+					disabled={!loaded || savingTags}
+					onDirectionChange={(index, direction) => setTags((current) => current.map((tag, i) => (i === index ? { ...tag, direction } : tag)))}
+					onRename={(index, adjective) => setTags((current) => renameTag(current, index, adjective))}
+					onRemove={(index) => setTags((current) => current.filter((_, i) => i !== index))}
+					onDraftChange={setDraft}
+					onCommit={handleCommit}
+					onSubmit={() => {
+						if (dirty) handleSaveTags()
+					}}
+				/>
 
 				{dirty && (
 					<Button

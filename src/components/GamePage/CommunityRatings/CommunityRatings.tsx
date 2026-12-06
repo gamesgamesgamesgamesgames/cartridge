@@ -59,19 +59,8 @@ export function CommunityRatings(props: Props) {
 	const hasPrompts = community.prompts.length > 0
 	const verb = hasPrompts ? 'rate' : 'describe it'
 
-	let take
-	if (!authDid) {
-		take = (
-			<Button
-				size={'sm'}
-				variant={'outline'}
-				onClick={() => {
-					window.location.href = `/login?returnTo=${encodeURIComponent(returnTo())}`
-				}}>
-				{`Sign in to ${verb}`}
-			</Button>
-		)
-	} else {
+	let take = null
+	if (authDid) {
 		take = (
 			<div className={'flex flex-col gap-4'}>
 				<YourTake
@@ -90,18 +79,33 @@ export function CommunityRatings(props: Props) {
 				)}
 			</div>
 		)
+	} else if (hasPrompts) {
+		// Signed out, only the ratings get a sign-in prompt. "Describe it" is
+		// for signed-in users and is hidden entirely.
+		take = (
+			<Button
+				size={'sm'}
+				variant={'outline'}
+				onClick={() => {
+					window.location.href = `/login?returnTo=${encodeURIComponent(returnTo())}`
+				}}>
+				{'Sign in to rate'}
+			</Button>
+		)
 	}
 
 	return (
 		<div className={'flex flex-col gap-8'}>
 			<CommunityScoreCard community={community} />
 			<PeopleSay adjectives={adjectives} />
-			<div>
-				<Header className={'mb-3 text-base md:text-sm'} level={5}>
-					{hasPrompts ? 'Your rating' : 'Describe it'}
-				</Header>
-				{take}
-			</div>
+			{take && (
+				<div>
+					<Header className={'mb-3 text-base md:text-sm'} level={5}>
+						{hasPrompts ? 'Your rating' : 'Describe it'}
+					</Header>
+					{take}
+				</div>
+			)}
 		</div>
 	)
 }

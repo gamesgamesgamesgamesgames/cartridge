@@ -16,7 +16,7 @@ import {
 	buildIsNotSubject,
 	cleanAdjective,
 	EMPTY_SCORE,
-	flipDirection,
+	DIRECTIONS,
 	formatStars,
 	getCommunityScore,
 	isValidRating,
@@ -24,7 +24,7 @@ import {
 	pickOwnReview,
 	putIsNotReview,
 	putRatings,
-	removeTag,
+	renameTag,
 	ScopeError,
 	upsertTag,
 } from '@/helpers/communityRatings'
@@ -91,13 +91,23 @@ describe('is/not adjectives', () => {
 		const tags = upsertTag([], 'Cozy', 1)
 		expect(tags).toEqual([{ adjective: 'Cozy', direction: 1 }])
 		expect(upsertTag(tags, 'cozy', -1)).toEqual([{ adjective: 'Cozy', direction: -1 }])
-		expect(removeTag(tags, 'COZY')).toEqual([])
 	})
 
-	it('flips is and is not, keeping "really"', () => {
-		expect(flipDirection(1)).toBe(-1)
-		expect(flipDirection(-2)).toBe(2)
-		expect(flipDirection(0)).toBe(1)
+	it('maps the sentence\'s direction words to is/not directions', () => {
+		expect(DIRECTIONS.map((d) => [d.label, d.value])).toEqual([
+			['really is', 2],
+			['is', 1],
+			['may be', 0],
+			['is not', -1],
+			['really isn\'t', -2],
+		])
+	})
+
+	it('renames a tag, dropping it when cleared or when it duplicates another', () => {
+		const tags = [{ adjective: 'cozy', direction: 1 as const }, { adjective: 'long', direction: -1 as const }]
+		expect(renameTag(tags, 1, ' short ')).toEqual([tags[0], { adjective: 'short', direction: -1 }])
+		expect(renameTag(tags, 1, '')).toEqual([tags[0]])
+		expect(renameTag(tags, 1, 'COZY')).toEqual([tags[0]])
 	})
 
 	it('edits the English review, or one without a locale', () => {

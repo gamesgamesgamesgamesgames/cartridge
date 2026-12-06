@@ -153,14 +153,26 @@ export function upsertTag(tags: IsNotTag[], adjective: string, direction: Direct
 	return tags.map((tag, i) => (i === index ? { ...tag, direction } : tag))
 }
 
-/** Flip "is" and "is not", keeping "really". */
-export function flipDirection(direction: Direction): Direction {
-	return (direction === 0 ? 1 : -direction) as Direction
+/** The direction words in the "Describe it" sentence, strongest first. */
+export const DIRECTIONS: readonly { value: Direction; label: string }[] = [
+	{ value: 2, label: 'really is' },
+	{ value: 1, label: 'is' },
+	{ value: 0, label: 'may be' },
+	{ value: -1, label: 'is not' },
+	{ value: -2, label: 'really isn\'t' },
+]
+
+export function directionLabel(direction: Direction): string {
+	return DIRECTIONS.find((d) => d.value === direction)?.label ?? 'is'
 }
 
-export function removeTag(tags: IsNotTag[], adjective: string): IsNotTag[] {
-	const key = adjective.toLowerCase()
-	return tags.filter((tag) => tag.adjective.toLowerCase() !== key)
+/** Change one tag's adjective. Clearing it, or matching another tag, drops it. */
+export function renameTag(tags: IsNotTag[], index: number, input: string): IsNotTag[] {
+	const adjective = cleanAdjective(input)
+	const key = adjective?.toLowerCase()
+	const clash = tags.some((tag, i) => i !== index && tag.adjective.toLowerCase() === key)
+	if (!adjective || clash) return tags.filter((_, i) => i !== index)
+	return tags.map((tag, i) => (i === index ? { ...tag, adjective } : tag))
 }
 
 /** The viewer's review in Cartridge's locale, or one without a locale. */
