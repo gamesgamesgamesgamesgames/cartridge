@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { coversScopes, missingScopes, toScopeList } from '@/helpers/grantedScopes'
+import { COMMUNITY_REPO_SCOPES } from '@/constants/COMMUNITY_RATINGS'
 import { REQUIRED_SCOPES, STUDIO_SCOPES } from '@/constants/REQUIRED_SCOPES'
+import { baseScopes } from '@/helpers/oauthScopes'
 
 describe('toScopeList', () => {
 	it('splits the space-delimited string the token actually carries', () => {
@@ -117,8 +119,9 @@ describe('the reported failure', () => {
 	].join(' ')
 
 	it('no longer reports the list scopes as missing', () => {
-		expect(missingScopes(GRANTED, REQUIRED_SCOPES)).toEqual([])
-		expect(coversScopes(GRANTED, REQUIRED_SCOPES)).toBe(true)
+		// Only the community scopes, which this grant predates, are missing.
+		expect(missingScopes(GRANTED, REQUIRED_SCOPES)).toEqual([...COMMUNITY_REPO_SCOPES])
+		expect(coversScopes(`${GRANTED} ${COMMUNITY_REPO_SCOPES.join(' ')}`, REQUIRED_SCOPES)).toBe(true)
 	})
 
 	it('still reports them when they genuinely are not granted', () => {
@@ -132,5 +135,47 @@ describe('the reported failure', () => {
 
 		expect(coversScopes(studio, STUDIO_SCOPES)).toBe(true)
 		expect(coversScopes(GRANTED, STUDIO_SCOPES)).toBe(false)
+	})
+})
+
+describe('community repo scopes', () => {
+	// A session from before ratings: G5 permissions only.
+	const BEFORE_RATINGS = [
+		'atproto',
+		'repo:games.gamesgamesgamesgames.feed.list',
+		'repo:games.gamesgamesgamesgames.feed.listItem',
+	].join(' ')
+
+	it('are required, so an older session is asked to sign in again', () => {
+		expect(REQUIRED_SCOPES).toEqual(expect.arrayContaining([...COMMUNITY_REPO_SCOPES]))
+		expect(missingScopes(BEFORE_RATINGS, REQUIRED_SCOPES)).toEqual([
+			'repo:community.lexicon.rating.rate',
+			'repo:at.isnot.review',
+		])
+	})
+
+	it('are covered by a fresh grant of what baseScopes() requests', () => {
+		// The include: sets come back expanded; the direct repo scopes come back as sent.
+		const granted = [
+			BEFORE_RATINGS,
+			...baseScopes('https://appview.example.com').filter((scope) => scope.startsWith('repo:')),
+		].join(' ')
+
+		expect(missingScopes(granted, REQUIRED_SCOPES)).toEqual([])
+	})
+
+	it('treat a bare grant as covering the create action the PDS checks', () => {
+		const granted = 'atproto repo:community.lexicon.rating.rate repo:at.isnot.review'
+
+		expect(missingScopes(granted, [
+			'repo:community.lexicon.rating.rate?action=create',
+			'repo:at.isnot.review?action=create',
+		])).toEqual([])
+	})
+
+	it('accept a grant limited to the actions Cartridge uses', () => {
+		const granted = 'atproto repo:community.lexicon.rating.rate?action=create&action=update&action=delete repo:at.isnot.review?action=create'
+
+		expect(missingScopes(granted, COMMUNITY_REPO_SCOPES)).toEqual([])
 	})
 })

@@ -20,6 +20,7 @@ import {
 	listJoiner,
 	formatStars,
 	getCommunityScore,
+	isScopeFailure,
 	isValidRating,
 	parseAverage,
 	pickOwnReview,
@@ -237,5 +238,45 @@ describe('API calls', () => {
 		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', []).catch((e: unknown) => e)
 		expect(queryAPI).toHaveBeenCalledTimes(1)
 		expect(error).not.toBeInstanceOf(ScopeError)
+	})
+})
+
+describe('isScopeFailure', () => {
+	// The shape Trezy hit: HappyView wraps the PDS's 403 in a 500 script_error.
+	const wrapped = (message: string) => JSON.stringify({
+		error: 'script_error',
+		errorType: 'runtime',
+		message,
+		method: 'games.gamesgamesgamesgames.community.putRatings',
+		line: null,
+	})
+
+	it('matches a script_error that carries the PDS\'s InsufficientScope', () => {
+		expect(isScopeFailure(500, wrapped('PDS createRecord failed: 403 InsufficientScope: requires repo:community.lexicon.rating.rate?action=create'))).toBe(true)
+	})
+
+	it('matches a script_error whose PDS 403 lost its body', () => {
+		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 403 Forbidden'))).toBe(true)
+	})
+
+	it('ignores other script errors', () => {
+		expect(isScopeFailure(500, wrapped('attempt to index a nil value (local \'prompt\')'))).toBe(false)
+		expect(isScopeFailure(500, wrapped('PDS createRecord failed: PDS error: 400 Bad Request'))).toBe(false)
+		expect(isScopeFailure(500, 'internal error')).toBe(false)
+	})
+
+	it('retries and then raises ScopeError for the wrapped 500', async () => {
+		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
+		getSession.mockRejectedValue(new Error('offline'))
+		queryAPI.mockImplementation(async () => new Response(
+			wrapped('PDS createRecord failed: PDS error: 403 Forbidden'),
+			{ status: 500 },
+		))
+
+		const error = await putRatings('at://x/games.gamesgamesgamesgames.game/1', [{ prompt: 'at://c/p/a', value: 7 }])
+			.catch((e: unknown) => e)
+
+		expect(error).toBeInstanceOf(ScopeError)
+		expect(queryAPI).toHaveBeenCalledTimes(2)
 	})
 })

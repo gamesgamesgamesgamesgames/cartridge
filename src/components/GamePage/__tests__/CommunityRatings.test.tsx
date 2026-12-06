@@ -19,12 +19,15 @@ vi.mock('@/helpers/communityRatings', async (importOriginal) => ({
 	...api,
 }))
 vi.mock('@/helpers/oauth', () => ({ loginWithRedirect: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 import { CommunityRatings } from '@/components/GamePage/CommunityRatings/CommunityRatings'
 import { CommunityScoreCard } from '@/components/GamePage/CommunityRatings/CommunityScoreCard'
 import { HalfStarInput } from '@/components/GamePage/CommunityRatings/HalfStarInput'
 import { PeopleSay } from '@/components/GamePage/CommunityRatings/PeopleSay'
 import { store } from '@/store/store'
+import { toast } from 'sonner'
+
 import { type CommunityScore, ScopeError } from '@/helpers/communityRatings'
 
 const GAME = {
@@ -67,7 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.clearAllMocks()
-	store.set(() => ({ authDid: null, authScopes: [], user: null }))
+	store.set(() => ({ authDid: null, authScopes: [], user: null, needsReauth: false }))
 })
 
 function signIn(scopes: string[]) {
@@ -151,10 +154,10 @@ describe('CommunityRatings', () => {
 		signIn([])
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
 		expect(await screen.findByRole('slider', { name: 'Overall' })).toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: 'Update permissions to rate' })).not.toBeInTheDocument()
+		expect(store.state.needsReauth).toBe(false)
 	})
 
-	it('asks for updated permissions only after a write is refused on scope', async () => {
+	it('raises the reauth banner when a write is still refused on scope', async () => {
 		signIn([])
 		api.putRatings.mockRejectedValue(new ScopeError('refused'))
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
@@ -165,7 +168,11 @@ describe('CommunityRatings', () => {
 			fireEvent.keyDown(overall, { key: 'ArrowRight' })
 		})
 
-		expect(await screen.findByRole('button', { name: 'Update permissions to rate' })).toBeInTheDocument()
+		await waitFor(() => expect(store.state.needsReauth).toBe(true))
+		expect(toast.error).toHaveBeenCalledWith(
+			'Cartridge needs updated permissions to save this.',
+			expect.objectContaining({ action: expect.objectContaining({ label: 'Update permissions' }) }),
+		)
 		expect(overall).toHaveAttribute('aria-valuenow', '8')
 	})
 
