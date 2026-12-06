@@ -153,17 +153,31 @@ export function upsertTag(tags: IsNotTag[], adjective: string, direction: Direct
 	return tags.map((tag, i) => (i === index ? { ...tag, direction } : tag))
 }
 
-/** The direction words in the is/not sentence, strongest first. */
-export const DIRECTIONS: readonly { value: Direction; label: string }[] = [
-	{ value: 2, label: 'really is' },
-	{ value: 1, label: 'is' },
-	{ value: 0, label: 'may be' },
-	{ value: -1, label: 'is not' },
-	{ value: -2, label: 'really isn\'t' },
+/**
+ * The modifier before each adjective in the is/not sentence, strongest first.
+ * Direction 1 has no word: "Celeste is cozy". `option` is what the select's
+ * list shows.
+ */
+export const DIRECTIONS: readonly { value: Direction; modifier: string; option: string }[] = [
+	{ value: 2, modifier: 'really', option: 'really' },
+	{ value: 1, modifier: '', option: '(none)' },
+	{ value: 0, modifier: 'maybe', option: 'maybe' },
+	{ value: -1, modifier: 'not', option: 'not' },
+	{ value: -2, modifier: 'really not', option: 'really not' },
 ]
 
-export function directionLabel(direction: Direction): string {
-	return DIRECTIONS.find((d) => d.value === direction)?.label ?? 'is'
+export function directionModifier(direction: Direction): string {
+	return DIRECTIONS.find((d) => d.value === direction)?.modifier ?? ''
+}
+
+/**
+ * What goes before item `index` of `count` in "is a, b, and c": nothing for
+ * the first, " and " between exactly two, ", " then ", and " for three or more.
+ */
+export function listJoiner(index: number, count: number): string {
+	if (index === 0) return ''
+	if (count === 2) return ' and '
+	return index === count - 1 ? ', and ' : ', '
 }
 
 const EMPTY_SLOT: IsNotTag = { adjective: '', direction: 1 }

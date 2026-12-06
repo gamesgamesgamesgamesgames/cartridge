@@ -54,22 +54,51 @@ describe('GAME_ADJECTIVES', () => {
 })
 
 describe('IsNotSentence', () => {
-	it('reads as one sentence, with the direction words in order', () => {
-		const { container } = renderSentence()
-		expect(container.querySelector('p')?.textContent).toMatch(/^Portal 2 .*witty.*, .*clever.*, and /u)
-		const options = Array.from(screen.getAllByRole('combobox', { name: 'How much' }).at(-1)!.querySelectorAll('option'))
-		expect(options.map((o) => [o.textContent, o.value])).toEqual([
-			['really is', '2'],
-			['is', '1'],
-			['may be', '0'],
-			['is not', '-1'],
-			['really isn\'t', '-2'],
+	it('reads as an English list, with the modifiers in order', () => {
+		const text = (slots: IsNotTag[]) => {
+			const { container, unmount } = renderSentence(slots)
+			// What a reader sees: the modifier twins, not the selects' option lists.
+			const p = container.querySelector('p')!.cloneNode(true) as HTMLElement
+			p.querySelectorAll('select').forEach((select) => select.remove())
+			const out = p.textContent?.replace(/\u200b/gu, '')
+			unmount()
+			return out
+		}
+		const hintAt = (index: number) => GAME_ADJECTIVES[(index * 37) % GAME_ADJECTIVES.length]
+		// The trailing empty slot counts as the last item, showing its hint.
+		expect(text(withTrailingSlot([]))).toBe(`Portal 2 is ${hintAt(0)}.`)
+		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }])))
+			.toBe(`Portal 2 is witty and ${hintAt(1)}.`)
+		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }, { adjective: 'long', direction: -1 }])))
+			.toBe(`Portal 2 is witty, not long, and ${hintAt(2)}.`)
+		expect(text([{ adjective: 'witty', direction: 2 }])).toBe('Portal 2 is really witty.')
+
+		renderSentence()
+		const select = screen.getAllByRole('combobox', { name: 'Modifier' }).at(-1)!
+		expect(Array.from(select.querySelectorAll('option')).map((o) => [o.textContent, o.value])).toEqual([
+			['really', '2'],
+			['(none)', '1'],
+			['maybe', '0'],
+			['not', '-1'],
+			['really not', '-2'],
 		])
 	})
+
+	it('shows no modifier word at direction 1, only a chevron on hover or focus', () => {
+		renderSentence(withTrailingSlot([]))
+		const affordance = screen.getByTestId('modifier-affordance')
+		expect(affordance.getAttribute('class')).toMatch(/opacity-0/u)
+		expect(affordance.getAttribute('class')).toMatch(/group-hover\/item:opacity-100/u)
+		expect(affordance.getAttribute('class')).toMatch(/group-focus-within\/item:opacity-100/u)
+		// Takes no room at rest.
+		expect(screen.getByTestId('direction').parentElement?.className).toMatch(/\bw-0\b.*group-focus-within\/item:w-3\.5/u)
+	})
+
 
 	it('starts a new review with one empty slot', () => {
 		renderSentence(withTrailingSlot([]))
 		expect(screen.getAllByRole('textbox')).toHaveLength(1)
+		expect(screen.getAllByRole('textbox', { name: 'Portal 2 is' })).toHaveLength(1)
 		expect(screen.getAllByRole('textbox', { name: 'Portal 2 is' }).at(-1)!).toHaveValue('')
 		expect(screen.getAllByTestId('adjective-hint')).toHaveLength(1)
 	})

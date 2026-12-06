@@ -17,6 +17,7 @@ import {
 	cleanAdjective,
 	EMPTY_SCORE,
 	DIRECTIONS,
+	listJoiner,
 	formatStars,
 	getCommunityScore,
 	isValidRating,
@@ -95,14 +96,22 @@ describe('is/not adjectives', () => {
 		expect(upsertTag(tags, 'cozy', -1)).toEqual([{ adjective: 'Cozy', direction: -1 }])
 	})
 
-	it('maps the sentence\'s direction words to is/not directions', () => {
-		expect(DIRECTIONS.map((d) => [d.label, d.value])).toEqual([
-			['really is', 2],
-			['is', 1],
-			['may be', 0],
-			['is not', -1],
-			['really isn\'t', -2],
+	it('maps the sentence\'s modifiers to is/not directions', () => {
+		expect(DIRECTIONS.map((d) => [d.modifier, d.value])).toEqual([
+			['really', 2],
+			['', 1],
+			['maybe', 0],
+			['not', -1],
+			['really not', -2],
 		])
+	})
+
+	it('joins items as an English list with an Oxford comma', () => {
+		const join = (count: number) => Array.from({ length: count }, (_, i) => listJoiner(i, count) + `x${i}`).join('')
+		expect(join(1)).toBe('x0')
+		expect(join(2)).toBe('x0 and x1')
+		expect(join(3)).toBe('x0, x1, and x2')
+		expect(join(4)).toBe('x0, x1, x2, and x3')
 	})
 
 	it('keeps exactly one empty slot at the end of the sentence', () => {

@@ -1,7 +1,7 @@
 'use client'
 
 // Module imports
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { Fragment, type KeyboardEvent, type ReactNode, useState } from 'react'
 
 // Local imports
@@ -12,9 +12,10 @@ import { GAME_ADJECTIVES } from '@/constants/GAME_ADJECTIVES'
 import {
 	type Direction,
 	DIRECTIONS,
-	directionLabel,
+	directionModifier,
 	dropEmptySlots,
 	type IsNotTag,
+	listJoiner,
 	withTrailingSlot,
 } from '@/helpers/communityRatings'
 
@@ -58,29 +59,50 @@ function InlineSlot(props: Readonly<{ text: string; hint?: string; className?: s
 // Absolutely placed, so only the twin sets the slot's size.
 const FIELD = 'absolute inset-0 size-full min-w-0 border-0 bg-transparent p-0 [font:inherit] [letter-spacing:inherit] outline-none'
 
+/**
+ * The modifier before an adjective ("really", "maybe", "not", "really not").
+ * Direction 1 has no word, so the sentence reads clean; there the select
+ * shrinks to a small chevron that shows on hover or focus.
+ */
 function DirectionSelect(props: Readonly<{
 	value: Direction
-	label: string
 	disabled?: boolean
 	onChange: (direction: Direction) => void
 }>) {
-	const { value, label, disabled, onChange } = props
+	const { value, disabled, onChange } = props
+	const modifier = directionModifier(value)
 	return (
-		<InlineSlot
-			text={directionLabel(value)}
-			className={'rounded-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'}>
+		<span
+			className={cn(
+				'relative inline-grid rounded-sm align-baseline font-medium text-muted-foreground',
+				'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+				// With no word, the slot takes no room until the item is hovered or
+				// focused, so the sentence reads clean at rest.
+				!modifier && 'w-0 overflow-hidden group-hover/item:w-3.5 group-focus-within/item:w-3.5 motion-safe:transition-[width]',
+			)}>
+			<span aria-hidden={'true'} className={'col-start-1 row-start-1 whitespace-pre'}>
+				{/* The space is part of the twin so the sentence reads "not long". */}
+				{modifier ? `${modifier} ` : (
+					<ChevronDown
+						data-testid={'modifier-affordance'}
+						className={'inline size-3 opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100'}
+					/>
+				)}
+			</span>
 			<select
-				aria-label={label}
-				className={cn(FIELD, 'cursor-pointer appearance-none hover:text-muted-foreground')}
+				aria-label={'Modifier'}
+				className={cn(FIELD, 'cursor-pointer appearance-none text-transparent')}
 				data-testid={'direction'}
 				disabled={disabled}
 				value={value}
 				onChange={(event) => onChange(Number(event.target.value) as Direction)}>
 				{DIRECTIONS.map((direction) => (
-					<option key={direction.value} value={direction.value}>{direction.label}</option>
+					<option key={direction.value} value={direction.value} className={'text-foreground'}>
+						{direction.option}
+					</option>
 				))}
 			</select>
-		</InlineSlot>
+		</span>
 	)
 }
 
@@ -124,11 +146,13 @@ function AdjectiveSlot(props: Readonly<{
 }
 
 /**
- * The viewer's is/not review as one sentence: "Celeste is cozy, really is
- * tough, and is …". Typing into the last, empty slot adds another after it.
+ * The viewer's is/not review as one English list: "Celeste is really tough,
+ * heartfelt, not long, and …". The trailing empty slot counts as the last item
+ * while it's shown; typing into it adds another.
  */
 export function IsNotSentence(props: Props) {
 	const { name, slots, disabled, onChange, onSubmit } = props
+	const count = slots.length
 
 	function update(index: number, patch: Partial<IsNotTag>) {
 		onChange(withTrailingSlot(slots.map((slot, i) => (i === index ? { ...slot, ...patch } : slot))))
@@ -144,29 +168,30 @@ export function IsNotSentence(props: Props) {
 
 	return (
 		<p className={'text-base leading-loose break-words'}>
-			<span className={'font-semibold'}>{name}</span>{' '}
+			<span className={'font-semibold'}>{name}</span>{' is '}
 			{slots.map((slot, index) => {
 				const filled = slot.adjective.trim() !== ''
-				const last = index === slots.length - 1
-				// Labels stay put while typing, so a screen reader isn't re-announcing
-				// the field on every keystroke: the sentence so far, e.g. "Celeste is".
-				const label = `${name} ${directionLabel(slot.direction)}`
+				const last = index === count - 1
+				// The comma before the next item stays glued to this one.
+				const comma = listJoiner(index + 1, count).startsWith(',') ? ',' : ''
+				const before = listJoiner(index, count).replace(/^,/u, '')
+				const modifier = directionModifier(slot.direction)
 				return (
 					<Fragment key={index}>
-						{index > 0 && (last
-							? <span className={'text-muted-foreground'}>{'and '}</span>
-							: null)}
-						<DirectionSelect
-							label={'How much'}
-							value={slot.direction}
-							disabled={disabled}
-							onChange={(direction) => update(index, { direction })}
-						/>{' '}
-						{/* No break between a word, its remove button and its comma. */}
-						<span className={'whitespace-nowrap'}>
+						{before && (before.includes('and')
+							? <>{' '}<span className={'text-muted-foreground'}>{'and'}</span>{' '}</>
+							: ' ')}
+						{/* No break inside an item, or before its comma or full stop. */}
+						<span className={'group/item whitespace-nowrap'}>
+							<DirectionSelect
+								value={slot.direction}
+								disabled={disabled}
+								onChange={(direction) => update(index, { direction })}
+							/>
 							<AdjectiveSlot
 								value={slot.adjective}
-								label={label}
+								// The sentence so far, stable while typing: "Celeste is really".
+								label={`${name} is${modifier ? ` ${modifier}` : ''}`}
 								// Each new slot starts well away from the last one's hint.
 								hintStart={index * 37}
 								disabled={disabled}
@@ -184,8 +209,8 @@ export function IsNotSentence(props: Props) {
 									<X aria-hidden={'true'} className={'size-3'} />
 								</button>
 							)}
-							{!last && ','}
-						</span>{' '}
+							{last ? '.' : comma}
+						</span>
 					</Fragment>
 				)
 			})}

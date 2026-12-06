@@ -257,7 +257,7 @@ describe('CommunityRatings', () => {
 
 		const cozy = await screen.findByDisplayValue('cozy')
 		await waitFor(() => expect(cozy).not.toBeDisabled())
-		fireEvent.change(screen.getAllByRole('combobox', { name: 'How much' })[0], { target: { value: '2' } })
+		fireEvent.change(screen.getAllByRole('combobox', { name: 'Modifier' })[0], { target: { value: '2' } })
 		fireEvent.change(cozy, { target: { value: 'snug' } })
 		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
 
