@@ -9,6 +9,7 @@ import {
 	ExternalScores,
 	formatSteamCounts,
 	hasExternalScores,
+	usableMetacritic,
 } from '@/components/GamePage/ExternalScores'
 import { type ExternalReviewsView } from '@/typedefs/ExternalReviews'
 
@@ -27,6 +28,13 @@ describe('formatSteamCounts', () => {
 	it('shows the share of positive reviews and the total', () => {
 		expect(formatSteamCounts({ count: 393800, percentPositive: 98 })).toBe('98% of 393,800 reviews')
 		expect(formatSteamCounts({ count: 12, percentPositive: 50 })).toBe('50% of 12 reviews')
+	})
+})
+
+describe('usableMetacritic', () => {
+	it('hides the Metascore when the Metacritic row is switched off', () => {
+		expect(usableMetacritic(both.metacritic)).toEqual(both.metacritic)
+		expect(usableMetacritic(both.metacritic, false)).toBeNull()
 	})
 })
 

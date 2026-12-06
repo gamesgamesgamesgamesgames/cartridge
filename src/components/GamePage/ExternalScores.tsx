@@ -8,12 +8,23 @@ import {
 
 const countFormat = new Intl.NumberFormat('en-US')
 
+/**
+ * Whether the Metacritic row shows. The Metascore comes from Steam, and
+ * Metacritic's own terms are still under review (HAP-674): set this to false
+ * to hide the row everywhere without touching anything else.
+ */
+export const METACRITIC_ENABLED = true
+
 function isInt(value: unknown, min: number, max: number): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 }
 
 /** A Metacritic score worth showing, or null. Links only ever go to metacritic.com. */
-export function usableMetacritic(metacritic?: MetacriticView): MetacriticView | null {
+export function usableMetacritic(
+	metacritic?: MetacriticView,
+	enabled: boolean = METACRITIC_ENABLED,
+): MetacriticView | null {
+	if (!enabled) return null
 	if (!metacritic || !isInt(metacritic.score, 1, 100)) return null
 	try {
 		const url = new URL(metacritic.url)
