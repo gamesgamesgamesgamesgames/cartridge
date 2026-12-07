@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
 // Module imports
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 
@@ -13,10 +14,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('next-themes', () => ({
 	useTheme: () => ({ theme: 'dark', setTheme: vi.fn() }),
 }))
-
-// The menu renders its signed-out branch unless the OAuth client reports a
-// session, and there is no session in a test environment.
-vi.mock('@/helpers/oauth', () => ({ isAuthenticated: () => true }))
 
 vi.mock('@/store/actions/logout', () => ({ logout: vi.fn() }))
 
@@ -31,6 +28,7 @@ type UserOverrides = {
 
 function signIn(overrides: UserOverrides = {}) {
 	store.set({
+		authDid: 'did:plc:abc',
 		user: {
 			did: 'did:plc:abc',
 			handle: 'birb.house',
@@ -53,7 +51,36 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-	store.set({ user: null } as never)
+	store.set({ authDid: null, user: null } as never)
+})
+
+describe('UserMenu — signed-in state', () => {
+	it('renders "Log in" on the server, where there is no session', () => {
+		expect(renderToString(<UserMenu />)).toContain('Log in')
+	})
+
+	it('shows the account menu once rendered on the client', () => {
+		render(<UserMenu />)
+		expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
+		expect(screen.getByRole('button')).toBeInTheDocument()
+	})
+
+	it('shows "Log in" when signed out', () => {
+		store.set({ authDid: null, user: null } as never)
+		render(<UserMenu />)
+		expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login?returnTo=%2F')
+	})
+
+	it('switches to the account menu when the session arrives', () => {
+		store.set({ authDid: null } as never)
+		render(<UserMenu />)
+		expect(screen.getByRole('link', { name: 'Log in' })).toBeInTheDocument()
+
+		act(() => {
+			store.set({ authDid: 'did:plc:abc' } as never)
+		})
+		expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
+	})
 })
 
 describe('UserMenu — Studio link', () => {

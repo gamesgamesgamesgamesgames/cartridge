@@ -5,7 +5,7 @@ import { ChevronDown, Gamepad2, LogOut, MessageSquare, Monitor, Moon, Settings, 
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { useStore } from 'statery'
 
 // Local imports
@@ -22,21 +22,26 @@ import {
 	DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { isAdmin } from '@/helpers/admin'
-import { isAuthenticated } from '@/helpers/oauth'
 import { logout } from '@/store/actions/logout'
 import { store } from '@/store/store'
 import { getInitials } from '@/helpers/getInitials'
 
+function subscribeToNothing() {
+	return () => {}
+}
+
+/** False during the server render and hydration, true after. */
+function useIsClient(): boolean {
+	return useSyncExternalStore(subscribeToNothing, () => true, () => false)
+}
+
 export function UserMenu() {
-	const { user } = useStore(store)
+	const { authDid, user } = useStore(store)
 	const { theme, setTheme } = useTheme()
 	const pathname = usePathname()
 	const searchParams = useSearchParams()
-	const [authed, setAuthed] = useState(false)
-
-	useEffect(() => {
-		setAuthed(isAuthenticated())
-	}, [user])
+	// The server can't see the session, so render "Log in" until hydrated.
+	const authed = useIsClient() && authDid !== null
 
 	if (!authed) {
 		const currentUrl =
