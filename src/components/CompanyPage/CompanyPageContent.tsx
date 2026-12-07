@@ -12,6 +12,7 @@ import {
 	WEBSITE_TYPE_MAP,
 } from '@/constants/WEBSITE_TYPES'
 import { type OrgProfile } from '@/helpers/getOrgByUri'
+import { getInitials } from '@/helpers/getInitials'
 
 type Props = Readonly<{
 	org: OrgProfile
@@ -70,7 +71,7 @@ export function CompanyPageContent(props: Props) {
 								/>
 							)}
 							<AvatarFallback className={'text-5xl'}>
-								{displayName.charAt(0).toUpperCase()}
+								{getInitials(displayName)}
 							</AvatarFallback>
 						</Avatar>
 

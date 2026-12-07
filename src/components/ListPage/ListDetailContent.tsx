@@ -12,6 +12,7 @@ import { Header } from '@/components/Header/Header'
 import * as API from '@/helpers/API'
 import { type ListDetailView, type ListItemView } from '@/helpers/API'
 import { gameHref } from '@/helpers/gameRoute'
+import { getInitials } from '@/helpers/getInitials'
 
 type Props = Readonly<{
 	list: ListDetailView
@@ -74,7 +75,7 @@ export function ListDetailContent(props: Props) {
 	}, [cursor, loadMore])
 
 	const creatorDisplayName = list.creator.displayName ?? creatorHandle
-	const creatorInitial = creatorDisplayName.charAt(0).toUpperCase()
+	const creatorInitial = getInitials(creatorDisplayName)
 
 	return (
 		<div className={'flex min-h-screen flex-col'}>

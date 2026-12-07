@@ -26,6 +26,7 @@ import { type Main as Facet } from '@/helpers/lexicons/app/bsky/richtext/facet.d
 import { useProfileEditContext } from '@/context/ProfileEditContext/ProfileEditContext'
 import { Button } from '@/components/ui/button'
 import { WebsitesEditor } from '@/components/SettingsPage/WebsitesEditor'
+import { getInitials } from '@/helpers/getInitials'
 
 type PronounOption = {
 	label: string
@@ -117,7 +118,7 @@ export function ProfileEditForm() {
 					<Avatar className={'size-32'}>
 						<AvatarImage src={avatarPreview ?? avatarURL} />
 						<AvatarFallback className={'text-4xl'}>
-							{displayName?.charAt(0)?.toUpperCase() ?? '?'}
+							{getInitials(displayName)}
 						</AvatarFallback>
 					</Avatar>
 

@@ -16,6 +16,7 @@ import {
 import { getBlobUrl } from '@/helpers/getBlobUrl'
 import { resolvePds } from '@/helpers/resolvePds'
 import { type OrgProfileDetailView } from '@/helpers/lexicons/games/gamesgamesgamesgames/defs.defs'
+import { getInitials } from '@/helpers/getInitials'
 
 type Props = Readonly<{
 	handle: string
@@ -116,7 +117,7 @@ export async function OrgProfileLayoutContent(props: Props) {
 									/>
 								)}
 								<AvatarFallback className={'text-5xl'}>
-									{displayName.charAt(0).toUpperCase()}
+									{getInitials(displayName)}
 								</AvatarFallback>
 							</Avatar>
 

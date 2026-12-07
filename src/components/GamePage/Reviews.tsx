@@ -8,6 +8,7 @@ import { Header } from '@/components/Header/Header'
 import { StarRating } from '@/components/StarRating/StarRating'
 import { getReviewerProfile } from '@/helpers/getReviewerProfile'
 import { type PopfeedReview } from '@/helpers/lexicons/games/gamesgamesgamesgames/getReviews.defs'
+import { getInitials } from '@/helpers/getInitials'
 
 // Constants
 const POPFEED_BASE = 'https://popfeed.social'
@@ -65,9 +66,7 @@ export async function Reviews({ reviews }: Props) {
 									/>
 								)}
 								<AvatarFallback>
-									{(profile?.displayName ?? profile?.handle ?? '?')
-										.charAt(0)
-										.toUpperCase()}
+									{getInitials(profile?.displayName ?? profile?.handle)}
 								</AvatarFallback>
 							</Avatar>
 						</Link>

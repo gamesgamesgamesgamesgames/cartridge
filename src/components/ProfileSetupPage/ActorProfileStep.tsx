@@ -33,6 +33,7 @@ import {
 	InputGroupInput,
 	InputGroupText,
 } from '../ui/input-group'
+import { getInitials } from '@/helpers/getInitials'
 
 type PronounOption = {
 	label: string
@@ -102,7 +103,7 @@ export function ActorProfileStep() {
 				<Avatar className={'h-24 w-24'}>
 					<AvatarImage src={avatarPreview ?? avatarURL} />
 					<AvatarFallback>
-						{displayName?.charAt(0)?.toUpperCase() ?? '?'}
+						{getInitials(displayName)}
 					</AvatarFallback>
 				</Avatar>
 
