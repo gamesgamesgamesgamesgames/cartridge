@@ -144,10 +144,19 @@ describe('HalfStarInput', () => {
 })
 
 describe('CommunityRatings', () => {
-	it('asks a signed-out visitor to sign in', () => {
+	it('shows a signed-out visitor the score but no Your rating section', () => {
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
-		expect(screen.getByRole('button', { name: 'Sign in to rate' })).toBeInTheDocument()
+		expect(screen.getByText('Community score')).toBeInTheDocument()
+		expect(screen.queryByRole('heading', { name: 'Your rating' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Sign in to rate' })).not.toBeInTheDocument()
 		expect(api.getViewerOpinions).not.toHaveBeenCalled()
+	})
+
+	it('shows a signed-in visitor the Your rating section', async () => {
+		signIn([])
+		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
+		expect(screen.getByRole('heading', { name: 'Your rating' })).toBeInTheDocument()
+		expect(await screen.findByRole('slider', { name: 'Overall' })).toBeInTheDocument()
 	})
 
 	it('lets an older grant rate without a permissions prompt', async () => {

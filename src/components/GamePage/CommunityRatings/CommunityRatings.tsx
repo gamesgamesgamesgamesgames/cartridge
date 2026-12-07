@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { useStore } from 'statery'
 
 // Local imports
-import { Button } from '@/components/ui/button'
 import { CommunityScoreCard } from '@/components/GamePage/CommunityRatings/CommunityScoreCard'
 import { Header } from '@/components/Header/Header'
 import { PeopleSay } from '@/components/GamePage/CommunityRatings/PeopleSay'
@@ -75,20 +74,9 @@ export function CommunityRatings(props: Props) {
 				onSaved={refresh}
 				onScopeError={handleScopeError} />
 		)
-	} else if (hasPrompts) {
-		// Signed out, only the ratings get a sign-in prompt. "Describe it" is
-		// for signed-in users and is hidden entirely.
-		take = (
-			<Button
-				size={'sm'}
-				variant={'outline'}
-				onClick={() => {
-					window.location.href = `/login?returnTo=${encodeURIComponent(returnTo())}`
-				}}>
-				{'Sign in to rate'}
-			</Button>
-		)
 	}
+	// Signed out there is no "Your rating" section at all: the score and the
+	// is/not strip above are the whole community view.
 
 	return (
 		<div className={'flex flex-col gap-8'}>

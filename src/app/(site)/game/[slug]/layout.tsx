@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import * as API from '@/helpers/API'
 import { getCommunityAdjectives, getCommunityScore } from '@/helpers/communityRatings'
 import { encodeGameParam, gameHref } from '@/helpers/gameRoute'
+import { getLiveStreams, withHandles } from '@/helpers/liveStreams'
 import { loadGameForRoute } from '@/helpers/loadGameForRoute'
 import { GameAnalytics } from '@/components/analytics/GameAnalytics'
 import { GameLayoutContent } from '@/components/GamePage/GameLayoutContent'
@@ -42,12 +43,13 @@ export default async function GameLayout(props: Props) {
 	const { game: gameRecord } = await loadGameForRoute(slug)
 	if (!gameRecord) notFound()
 
-	const [{ reviews }, likes, similarGames, communityScore, communityAdjectives] = await Promise.all([
+	const [{ reviews }, likes, similarGames, communityScore, communityAdjectives, liveStreams] = await Promise.all([
 		API.getReviews(gameRecord.uri),
 		API.getLikes(gameRecord.uri),
 		API.getSimilarGames(gameRecord.uri),
 		getCommunityScore(gameRecord.uri),
 		getCommunityAdjectives(gameRecord.uri),
+		getLiveStreams(gameRecord.uri).then((streams) => withHandles(streams ?? [])),
 	])
 
 	// Resolve the parent game (DLC, remake, port, etc.; see ParentGame)
@@ -68,6 +70,7 @@ export default async function GameLayout(props: Props) {
 				community={{ score: communityScore, adjectives: communityAdjectives }}
 				gameRecord={gameRecord}
 				likes={likes}
+				liveStreams={liveStreams}
 				parentGame={parentGame}
 				reviews={reviews}
 				similarGames={similarGames}
