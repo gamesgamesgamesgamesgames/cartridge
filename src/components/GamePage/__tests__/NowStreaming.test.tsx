@@ -14,7 +14,7 @@ vi.mock('@/helpers/liveStreams', async (importOriginal) => ({
 	...api,
 }))
 
-import { LIVE_STREAMS_REFRESH_MS, NowStreaming } from '@/components/GamePage/NowStreaming'
+import { LIVE_STREAMS_REFRESH_MS, NowStreaming, STREAMPLACE_LOGO_SRC } from '@/components/GamePage/NowStreaming'
 import { type LiveStreamView } from '@/helpers/liveStreams'
 
 const GAME = 'at://did:web:games.example/games.gamesgamesgamesgames.game/3game'
@@ -63,10 +63,20 @@ describe('NowStreaming', () => {
 		expect(alpha.getByText('Live')).toBeInTheDocument()
 		expect(links[0]).toHaveAttribute('href', 'https://stream.place/alpha.example')
 		expect(links[0]).toHaveAttribute('target', '_blank')
-		expect(links[0].querySelector('img')?.getAttribute('src')).toContain('bafkalpha')
+		expect(alpha.getByAltText('').getAttribute('src')).toContain('bafkalpha')
 
 		expect(links[1]).toHaveAttribute('href', 'https://watch.example/beta')
-		expect(links[1].querySelector('img')).toBeNull()
+		expect(within(links[1]).queryByAltText('')).toBeNull()
+	})
+
+	it('marks every card, with or without a thumbnail, as a Streamplace stream', () => {
+		render(<NowStreaming gameUri={GAME} initialStreams={STREAMS} />)
+
+		for (const link of screen.getAllByRole('link')) {
+			const logo = within(link).getByAltText('On Streamplace')
+			expect(logo.getAttribute('src')).toBe(STREAMPLACE_LOGO_SRC)
+		}
+		expect(screen.getAllByRole('link')[0]).toHaveAccessibleName(/On Streamplace/)
 	})
 
 	it('checks again each minute and drops streams that ended', async () => {

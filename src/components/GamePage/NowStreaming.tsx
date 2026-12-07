@@ -1,6 +1,7 @@
 'use client'
 
 // Module imports
+import Image from 'next/image'
 import { useEffect, useState } from 'react'
 
 // Local imports
@@ -12,6 +13,14 @@ import {
 	type LiveStreamView,
 	withHandles,
 } from '@/helpers/liveStreams'
+
+/**
+ * Streamplace's logo, unmodified, from streamplace-logo.svg in
+ * github.com/streamplace/streamplace (the mark stream.place serves as its
+ * favicon). It is white, so it sits on a dark chip to read on any thumbnail
+ * and on the empty frame.
+ */
+export const STREAMPLACE_LOGO_SRC = '/images/streamplace/streamplace-logo.svg'
 
 /** How often an open page checks who is live. Stations heartbeat each minute. */
 export const LIVE_STREAMS_REFRESH_MS = 60_000
@@ -58,6 +67,15 @@ function StreamCard(props: { stream: LiveStreamView }) {
 					)}
 					<div className={'absolute left-2 top-2'}>
 						<LiveBadge />
+					</div>
+					<div className={'absolute right-2 top-2 rounded-sm bg-black/70 p-1'}>
+						<Image
+							alt={'On Streamplace'}
+							className={'size-3.5'}
+							height={14}
+							src={STREAMPLACE_LOGO_SRC}
+							width={14}
+						/>
 					</div>
 				</div>
 				<div className={'min-w-0'}>

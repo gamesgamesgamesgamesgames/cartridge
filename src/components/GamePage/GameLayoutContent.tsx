@@ -367,11 +367,6 @@ export function GameLayoutContent(props: Props) {
 							{/* Sidebar */}
 							{hasSidebar && (
 								<aside className={'flex w-full flex-col gap-8 md:w-72 md:shrink-0 lg:w-80'}>
-									{/* Mounted whenever there is a sidebar, so a stream that starts
-									    while the page is open still shows up; it renders nothing
-									    while nobody is live. */}
-									<NowStreaming gameUri={gameRecord.uri} initialStreams={liveStreams} />
-
 									{parentGame && (
 										<ParentGame
 											applicationType={gameRecord.applicationType}
@@ -386,6 +381,11 @@ export function GameLayoutContent(props: Props) {
 											initialAdjectives={community.adjectives}
 										/>
 									)}
+
+									{/* Mounted whenever there is a sidebar, so a stream that starts
+									    while the page is open still shows up; it renders nothing
+									    while nobody is live. */}
+									<NowStreaming gameUri={gameRecord.uri} initialStreams={liveStreams} />
 
 									{hasScores && (
 										<ExternalScores externalReviews={gameRecord.externalReviews} />
