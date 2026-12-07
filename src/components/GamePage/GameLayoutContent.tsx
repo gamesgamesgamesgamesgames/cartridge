@@ -23,6 +23,7 @@ import { ArtworkBackground } from '@/components/GamePage/ArtworkBackground'
 import { ActionBar } from '@/components/GamePage/ActionBar'
 import { ActionBarButtons } from '@/components/GamePage/ActionBarButtons'
 import { GamePageCTA } from '@/components/GamePage/GamePageCTA'
+import { NowStreaming } from '@/components/GamePage/NowStreaming'
 import { ExternalScores, hasExternalScores } from '@/components/GamePage/ExternalScores'
 import { ParentGame } from '@/components/GamePage/ParentGame'
 import { ReleaseTimeline } from '@/components/GamePage/ReleaseTimeline'
@@ -45,6 +46,7 @@ import { type GameRecord } from '@/typedefs/GameRecord'
 import { VerifiedBadge } from '@/components/VerifiedBadge/VerifiedBadge'
 import { type PopfeedReview } from '@/helpers/lexicons/games/gamesgamesgamesgames/getReviews.defs'
 import { type CommunityAdjectives, type CommunityScore } from '@/helpers/communityRatings'
+import { type LiveStreamView } from '@/helpers/liveStreams'
 
 type CollectionWithGames = {
 	collection: CollectionSummaryView
@@ -97,6 +99,7 @@ type Props = Readonly<{
 	franchises?: CollectionSummaryView[]
 	gameRecord: GameRecord
 	likes: { count: number; liked: boolean }
+	liveStreams?: LiveStreamView[]
 	nonFranchiseCollections?: CollectionWithGames[]
 	parentGame?: { name: string; href: string } | null
 	reviews: PopfeedReview[]
@@ -110,6 +113,7 @@ export function GameLayoutContent(props: Props) {
 		franchises,
 		gameRecord,
 		likes,
+		liveStreams = [],
 		nonFranchiseCollections,
 		parentGame,
 		reviews,
@@ -136,7 +140,8 @@ export function GameLayoutContent(props: Props) {
 	const hasExternalIds = gameRecord.externalIds && Object.entries(gameRecord.externalIds).some(([k, v]) => k !== '$type' && v != null)
 	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || Boolean(gameRecord.multiplayerModes?.length)
 	const hasScores = hasExternalScores(gameRecord.externalReviews)
-	const hasSidebar = Boolean(community) || Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
+	const hasLiveStreams = liveStreams.length > 0
+	const hasSidebar = hasLiveStreams || Boolean(community) || Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
 
 	return (
 		<LikeProvider
@@ -362,6 +367,11 @@ export function GameLayoutContent(props: Props) {
 							{/* Sidebar */}
 							{hasSidebar && (
 								<aside className={'flex w-full flex-col gap-8 md:w-72 md:shrink-0 lg:w-80'}>
+									{/* Mounted whenever there is a sidebar, so a stream that starts
+									    while the page is open still shows up; it renders nothing
+									    while nobody is live. */}
+									<NowStreaming gameUri={gameRecord.uri} initialStreams={liveStreams} />
+
 									{parentGame && (
 										<ParentGame
 											applicationType={gameRecord.applicationType}

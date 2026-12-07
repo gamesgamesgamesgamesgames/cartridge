@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 // Local imports
 import { GameLayoutContent } from '@/components/GamePage/GameLayoutContent'
 import { type GameRecord } from '@/typedefs/GameRecord'
+import { type LiveStreamView } from '@/helpers/liveStreams'
 
 // Next ships its own React canary with ViewTransition; the test React doesn't.
 vi.mock('react', async (importOriginal) => ({
@@ -21,6 +22,10 @@ vi.mock('@/components/GamePage/ArtworkBackground', () => ({ ArtworkBackground: (
 vi.mock('@/components/GamePage/GamePageCTA', () => ({ GamePageCTA: () => null }))
 vi.mock('@/components/BackToTop/BackToTop', () => ({ BackToTop: () => null }))
 vi.mock('@/components/BoxArt/BoxArt', () => ({ BoxArt: () => null }))
+vi.mock('@/helpers/liveStreams', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/helpers/liveStreams')>()),
+	getLiveStreams: vi.fn().mockResolvedValue(null),
+}))
 vi.mock('@/context/LikeContext/LikeContext', () => ({
 	LikeProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
@@ -30,7 +35,10 @@ const parentGame = {
 	href: '/game/the-legend-of-zelda-ocarina-of-time',
 }
 
-function renderGame(gameRecord: Partial<GameRecord>) {
+function renderGame(
+	gameRecord: Partial<GameRecord>,
+	options: { parentGame?: typeof parentGame | null; liveStreams?: LiveStreamView[] } = {},
+) {
 	return render(
 		<GameLayoutContent
 			basePath={'/game/test'}
@@ -42,7 +50,8 @@ function renderGame(gameRecord: Partial<GameRecord>) {
 				...gameRecord,
 			} as GameRecord}
 			likes={{ count: 0, liked: false }}
-			parentGame={parentGame}
+			liveStreams={options.liveStreams}
+			parentGame={options.parentGame === undefined ? parentGame : options.parentGame}
 			reviews={[]}
 			similarGames={[]}
 			transitionName={'test'}
@@ -87,5 +96,33 @@ describe('GameLayoutContent scores', () => {
 		renderGame({})
 
 		expect(screen.queryByRole('heading', { name: 'Scores' })).not.toBeInTheDocument()
+	})
+})
+
+describe('GameLayoutContent live streams', () => {
+	const stream: LiveStreamView = {
+		uri: 'at://did:plc:streamer/place.stream.livestream/3live',
+		did: 'did:plc:streamer',
+		title: 'Speedrun practice',
+		handle: 'streamer.example',
+	}
+
+	it('shows a sidebar for live streams even when nothing else would fill it', () => {
+		renderGame({}, { parentGame: null, liveStreams: [stream] })
+
+		expect(screen.getByRole('heading', { name: 'Now streaming' }).closest('aside')).not.toBeNull()
+		expect(screen.getByText('Speedrun practice').closest('aside')).not.toBeNull()
+	})
+
+	it('has no sidebar when nobody is live and nothing else fills it', () => {
+		const { container } = renderGame({}, { parentGame: null, liveStreams: [] })
+
+		expect(container.querySelector('aside')).toBeNull()
+	})
+
+	it('has no Now streaming section when nobody is live', () => {
+		renderGame({}, { liveStreams: [] })
+
+		expect(screen.queryByRole('heading', { name: 'Now streaming' })).not.toBeInTheDocument()
 	})
 })
