@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 // Module imports
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Local imports
@@ -143,6 +143,19 @@ describe('HalfStarInput', () => {
 	})
 })
 
+describe('HalfStarInput delight', () => {
+	it('throws sparks when the user places five stars, but not for a prefill', () => {
+		const onChange = vi.fn()
+		const { rerender } = render(<HalfStarInput label={'Overall'} value={10} onChange={onChange} />)
+		expect(screen.queryAllByTestId('star-spark')).toHaveLength(0)
+
+		rerender(<HalfStarInput label={'Overall'} value={8} onChange={onChange} />)
+		fireEvent.keyDown(screen.getByRole('slider'), { key: 'End' })
+		expect(onChange).toHaveBeenLastCalledWith(10)
+		expect(screen.queryAllByTestId('star-spark').length).toBeGreaterThan(0)
+	})
+})
+
 describe('CommunityRatings', () => {
 	it('shows a signed-out visitor the score but no Your rating section', () => {
 		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
@@ -213,13 +226,13 @@ describe('CommunityRatings', () => {
 		await act(async () => {
 			fireEvent.keyDown(overall, { key: 'ArrowRight' })
 		})
-		expect(api.putRatings).toHaveBeenCalledWith(GAME.uri, [{ prompt: OVERALL, value: 9 }])
+		expect(api.putRatings).toHaveBeenCalledWith(GAME.uri, [{ prompt: OVERALL, value: 9 }], expect.any(AbortSignal))
 		await waitFor(() => expect(api.getCommunityScore).toHaveBeenCalledWith(GAME.uri))
 
 		await act(async () => {
 			fireEvent.keyDown(screen.getByRole('slider', { name: 'Overall' }), { key: 'Delete' })
 		})
-		expect(api.putRatings).toHaveBeenLastCalledWith(GAME.uri, [{ prompt: OVERALL, value: null }])
+		expect(api.putRatings).toHaveBeenLastCalledWith(GAME.uri, [{ prompt: OVERALL, value: null }], expect.any(AbortSignal))
 	})
 
 	it('starts with one empty slot, grows as you type, and saves only filled slots', async () => {
@@ -249,7 +262,7 @@ describe('CommunityRatings', () => {
 		fireEvent.change(second, { target: { value: 'long' } })
 
 		// Right-aligned in the section.
-		expect(screen.getByRole('button', { name: 'Submit' })).toHaveClass('self-end')
+		expect(screen.getByRole('button', { name: 'Submit' }).parentElement).toHaveClass('justify-end')
 		await act(async () => {
 			fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 		})
@@ -258,6 +271,7 @@ describe('CommunityRatings', () => {
 		expect(api.putIsNotReview).toHaveBeenCalledWith(
 			expect.objectContaining({ uri: GAME.uri }),
 			[{ adjective: 'cozy', direction: 1 }, { adjective: 'long', direction: -1 }],
+			expect.any(AbortSignal),
 		)
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument())
 		expect(screen.getAllByRole('textbox')).toHaveLength(3)
@@ -286,6 +300,162 @@ describe('CommunityRatings', () => {
 		expect(api.putIsNotReview).toHaveBeenCalledWith(
 			expect.anything(),
 			[{ adjective: 'snug', direction: 2 }],
+			expect.any(AbortSignal),
 		)
+	})
+
+	describe('saving a rating', () => {
+		/** putRatings calls the test settles by hand. */
+		function deferWrites() {
+			const calls: { value: number | null; resolve: () => void; reject: (e: unknown) => void }[] = []
+			api.putRatings.mockImplementation((_uri: string, [{ value }]: { value: number | null }[]) => (
+				new Promise<void>((resolve, reject) => {
+					calls.push({ value, resolve, reject })
+				})
+			))
+			return calls
+		}
+
+		async function renderReady() {
+			signIn(FULL_SCOPES)
+			render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
+			const overall = await screen.findByRole('slider', { name: 'Overall' })
+			await waitFor(() => expect(overall).toHaveAttribute('aria-valuenow', '8'))
+			await waitFor(() => expect(overall).not.toHaveAttribute('aria-disabled'))
+			return overall
+		}
+
+		it('keeps the stars enabled while saving, and lands on the last click', async () => {
+			const calls = deferWrites()
+			const overall = await renderReady()
+
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			expect(overall).not.toHaveAttribute('aria-disabled')
+			expect(overall).toHaveAttribute('tabindex', '0')
+
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'Home' })
+			})
+			expect(overall).toHaveAttribute('aria-valuenow', '1')
+			// Only the first click is on the wire; the rest wait behind it.
+			expect(calls.map((c) => c.value)).toEqual([9])
+
+			await act(async () => {
+				calls[0].resolve()
+			})
+			expect(calls.map((c) => c.value)).toEqual([9, 1])
+			await act(async () => {
+				calls[1].resolve()
+			})
+
+			expect(api.putRatings).toHaveBeenLastCalledWith(GAME.uri, [{ prompt: OVERALL, value: 1 }], expect.any(AbortSignal))
+			expect(overall).toHaveAttribute('aria-valuenow', '1')
+		})
+
+		it('shows the spinner to the right of the stars, then the check, then nothing', async () => {
+			const calls = deferWrites()
+			const overall = await renderReady()
+
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			const row = within(overall.parentElement as HTMLElement)
+			const spinner = screen.getByTestId('save-spinner')
+			// Placed after the stars in the row.
+			expect(overall.compareDocumentPosition(spinner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+			expect(row.getByRole('status')).toHaveTextContent('Saving…')
+
+			await act(async () => {
+				calls[0].resolve()
+			})
+			expect(screen.queryByTestId('save-spinner')).not.toBeInTheDocument()
+			expect(screen.getByTestId('save-check')).toBeInTheDocument()
+			expect(row.getByRole('status')).toHaveTextContent('Saved')
+
+			await waitFor(() => expect(screen.queryByTestId('save-check')).not.toBeInTheDocument(), { timeout: 2000 })
+			expect(row.getByRole('status')).toBeEmptyDOMElement()
+		})
+
+		it('rolls back on failure, offers a retry, and shows no check', async () => {
+			const calls = deferWrites()
+			const overall = await renderReady()
+
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			expect(overall).toHaveAttribute('aria-valuenow', '9')
+			await act(async () => {
+				calls[0].reject(new Error('boom'))
+			})
+
+			expect(overall).toHaveAttribute('aria-valuenow', '8')
+			expect(screen.queryByTestId('save-check')).not.toBeInTheDocument()
+			expect(screen.queryByTestId('save-spinner')).not.toBeInTheDocument()
+			expect(toast.error).toHaveBeenCalledWith(
+				'Couldn\'t save your rating.',
+				expect.objectContaining({ action: expect.objectContaining({ label: 'Retry' }) }),
+			)
+
+			// Retry puts the value back and sends it again.
+			const [, options] = vi.mocked(toast.error).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+			await act(async () => {
+				options.action.onClick()
+			})
+			expect(overall).toHaveAttribute('aria-valuenow', '9')
+			expect(calls.map((c) => c.value)).toEqual([9, 9])
+		})
+
+		it('does not report a superseded, aborted request as an error', async () => {
+			const calls = deferWrites()
+			const overall = await renderReady()
+
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			await act(async () => {
+				fireEvent.keyDown(overall, { key: 'ArrowRight' })
+			})
+			await act(async () => {
+				calls[0].reject(new DOMException('aborted', 'AbortError'))
+			})
+			await act(async () => {
+				calls[1].resolve()
+			})
+
+			expect(toast.error).not.toHaveBeenCalled()
+			expect(overall).toHaveAttribute('aria-valuenow', '10')
+			expect(screen.getByTestId('save-check')).toBeInTheDocument()
+		})
+	})
+
+	it('keeps the is/not sentence editable while it saves, then shows the check', async () => {
+		let finish: () => void = () => {}
+		api.putIsNotReview.mockImplementation(() => new Promise<void>((resolve) => {
+			finish = resolve
+		}))
+		api.getViewerOpinions.mockResolvedValue({ ratings: [], isNotReviews: [] })
+		signIn(FULL_SCOPES)
+		render(<CommunityRatings game={GAME} initialScore={SCORE} initialAdjectives={ADJECTIVES} />)
+		const first = (await screen.findAllByRole('textbox', { name: 'Celeste is' }))[0]
+		await waitFor(() => expect(first).not.toBeDisabled())
+		fireEvent.change(first, { target: { value: 'cozy' } })
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+		})
+		expect(first).not.toBeDisabled()
+		expect(screen.getByTestId('save-spinner')).toBeInTheDocument()
+		// The same words are already on their way.
+		expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
+
+		await act(async () => {
+			finish()
+		})
+		expect(screen.getByTestId('save-check')).toBeInTheDocument()
 	})
 })

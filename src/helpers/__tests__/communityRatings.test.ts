@@ -219,6 +219,39 @@ describe('API calls', () => {
 		expect(store.state.authScopes).toContain('repo:community.lexicon.rating.rate')
 	})
 
+	it('skips the scope retry once a newer value has superseded the write', async () => {
+		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
+		const controller = new AbortController()
+		getSession.mockImplementation(async () => {
+			// The user picks another value while the grant refreshes.
+			controller.abort()
+			return { did: 'did:plc:me', scopes: 'atproto' }
+		})
+		queryAPI.mockResolvedValue(new Response('{"error":"InsufficientScope"}', { status: 403 }))
+
+		const error = await putRatings(
+			'at://x/games.gamesgamesgamesgames.game/1',
+			[{ prompt: 'at://c/p/a', value: 7 }],
+			controller.signal,
+		).catch((e: unknown) => e)
+
+		expect(queryAPI).toHaveBeenCalledTimes(1)
+		expect(error).toBeInstanceOf(DOMException)
+		expect((error as DOMException).name).toBe('AbortError')
+	})
+
+	it('never aborts a request already on the wire', async () => {
+		const controller = new AbortController()
+		queryAPI.mockImplementation(async () => {
+			controller.abort()
+			return jsonResponse({ ratings: [] })
+		})
+
+		await putRatings('at://x/games.gamesgamesgamesgames.game/1', [{ prompt: 'at://c/p/a', value: 7 }], controller.signal)
+
+		expect(queryAPI.mock.calls[0][1]).not.toHaveProperty('signal')
+	})
+
 	it('gives up after one retry with a scope error', async () => {
 		store.set(() => ({ authDid: 'did:plc:me', authScopes: [] }))
 		getSession.mockRejectedValue(new Error('offline'))
