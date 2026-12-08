@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import { CopyableValue } from '@/components/GamePage/CopyableValue'
 import { Header } from '@/components/Header/Header'
+import { formatMultiplayerModes } from '@/helpers/formatMultiplayerModes'
 import { type GameRecord } from '@/typedefs/GameRecord'
 import {
 	type CompanyRole,
@@ -73,6 +74,7 @@ export function SidebarMeta(props: Props) {
 	const { gameRecord, orgCredits } = props
 	const externalIds = gameRecord.externalIds
 	const websites = gameRecord.websites ?? []
+	const multiplayerGroups = formatMultiplayerModes(gameRecord.multiplayerModes, gameRecord.releases)
 
 	const stores = websites.filter((w) => STORE_TYPES.has(w.type ?? ''))
 	const socials = websites.filter((w) => SOCIAL_TYPES.has(w.type ?? ''))
@@ -227,24 +229,23 @@ export function SidebarMeta(props: Props) {
 			)}
 
 			{/* Multiplayer */}
-			{Boolean(gameRecord.multiplayerModes?.length) && (
+			{Boolean(multiplayerGroups.length) && (
 				<div>
 					<Header className={'mb-4 text-base md:text-sm'} level={5}>{'Multiplayer'}</Header>
-					<div className={'flex flex-col gap-3'}>
-						{gameRecord.multiplayerModes!.map((mode, index) => (
-							<div key={index} className={'flex flex-col gap-1 text-sm'}>
-								{mode.platform && (
-									<span className={'font-medium'}>{mode.platform}</span>
+					<ul className={'flex flex-col gap-3'}>
+						{multiplayerGroups.map(group => (
+							<li
+								key={group.platforms.join('|') + group.features.join('|')}
+								className={'flex flex-col gap-0.5 text-sm'}>
+								{Boolean(group.platforms.length) && (
+									<span className={'font-medium'}>{group.platforms.join(', ')}</span>
 								)}
-								<div className={'flex flex-col gap-0.5 text-xs text-muted-foreground'}>
-									{mode.onlineMax != null && <span>{'Online: up to '}{mode.onlineMax}</span>}
-									{mode.offlineMax != null && <span>{'Offline: up to '}{mode.offlineMax}</span>}
-									{mode.hasSplitscreen && <span>{'Splitscreen'}</span>}
-									{mode.hasCampaignCoop && <span>{'Campaign co-op'}</span>}
-								</div>
-							</div>
+								<span className={'text-xs text-muted-foreground'}>
+									{group.features.join(' · ')}
+								</span>
+							</li>
 						))}
-					</div>
+					</ul>
 				</div>
 			)}
 
