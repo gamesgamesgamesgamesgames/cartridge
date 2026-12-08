@@ -2,6 +2,7 @@
 
 // Module imports
 import { Trash2 } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import { Fragment, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 // Local imports
@@ -259,15 +260,16 @@ function AdjectiveSlot(props: Readonly<{
  * The viewer's is/not review as one English list: "Celeste is really tough,
  * heartfelt and not long". The user's words are full strength. The trailing
  * blank and the words around it (", and", the full stop) are dimmed until it
- * has text, so the sentence that would be submitted reads on its own.
+ * has text.
  * Focusing a word opens its options just under it (WordOptions).
  */
 export function IsNotSentence(props: Props) {
 	const { name, slots, disabled, onChange, onSubmit, saveCount = 0 } = props
 	const lastIndex = slots.length - 1
-	// Filled items are punctuated as a list of their own; the blank after them
-	// is a pending extra item.
+	// The blank counts as the list's last item, so "A, B, and ___." never
+	// reads "A and B, and ___.".
 	const filledCount = lastIndex
+	const listCount = slots.length
 
 	const sentence = useRef<HTMLParagraphElement>(null)
 	const [announcement, setAnnouncement] = useState('')
@@ -308,6 +310,15 @@ export function IsNotSentence(props: Props) {
 	function handleKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
 		if (event.key === 'Escape') {
 			setActive(null)
+			return
+		}
+		// Shift+Tab goes back through the previous word's options, as Tab
+		// goes forward through this one's: open them first, then step in.
+		if (event.key === 'Tab' && event.shiftKey && index > 0) {
+			event.preventDefault()
+			flushSync(() => setActive(index - 1))
+			const items = sentence.current?.querySelectorAll('[data-item]')
+			items?.[index - 1]?.querySelector<HTMLButtonElement>('[role="toolbar"] button[tabindex="0"]')?.focus()
 			return
 		}
 		if (event.key !== 'Enter') return
@@ -374,7 +385,7 @@ export function IsNotSentence(props: Props) {
 				*/}
 				{slots.map((slot, index) => {
 					const pending = index === lastIndex
-					const before = listJoiner(index, filledCount).replace(/^,/u, '')
+					const before = listJoiner(index, listCount).replace(/^,/u, '')
 					// The blank's joiner splits in two: its comma stays on the line of
 					// the word before, and "and" wraps with the blank, so a wrap never
 					// strands a dimmed "and" at the end of a line.
@@ -388,7 +399,7 @@ export function IsNotSentence(props: Props) {
 						: (before || null)
 					const after = pending
 						? <span data-testid={'pending-stop'} className={'text-muted-foreground'}>{'.'}</span>
-						: (index + 1 < filledCount && listJoiner(index + 1, filledCount).startsWith(',') ? ',' : null)
+						: (index + 1 < filledCount && listJoiner(index + 1, listCount).startsWith(',') ? ',' : null)
 					return (
 						<Fragment key={index}>
 							{comma}

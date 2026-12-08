@@ -70,12 +70,12 @@ describe('IsNotSentence', () => {
 		// After that the trailing blank is empty, and its joiner is pending.
 		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }]))).toBe('Portal 2 is witty and .')
 		expect(text(withTrailingSlot([{ adjective: 'witty', direction: 1 }, { adjective: 'long', direction: -1 }])))
-			.toBe('Portal 2 is witty and not long, and .')
+			.toBe('Portal 2 is witty, not long, and .')
 		expect(text(withTrailingSlot([
 			{ adjective: 'witty', direction: 1 },
 			{ adjective: 'clever', direction: 2 },
 			{ adjective: 'long', direction: -1 },
-		]))).toBe('Portal 2 is witty, really clever, and not long, and .')
+		]))).toBe('Portal 2 is witty, really clever, not long, and .')
 		expect(text([{ adjective: 'witty', direction: 2 }])).toBe('Portal 2 is really witty.')
 
 	})
@@ -155,6 +155,14 @@ describe('IsNotSentence', () => {
 		act(() => screen.getByDisplayValue('clever').focus())
 		const buttons = within(screen.getByRole('toolbar', { name: 'Options for clever' })).getAllByRole('button')
 		expect(buttons.find((b) => b.tabIndex === 0)).toHaveTextContent('really')
+	})
+
+	it('Shift+Tab from a word goes back into the previous word\'s options', () => {
+		renderSentence()
+		const clever = screen.getByDisplayValue('clever')
+		act(() => clever.focus())
+		fireEvent.keyDown(clever, { key: 'Tab', shiftKey: true })
+		expect(screen.getByRole('toolbar', { name: 'Options for witty' })).toContainElement(document.activeElement as HTMLElement)
 	})
 
 	it('Escape in the options goes back to the word, and Escape in the word closes them', () => {
