@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 // Module imports
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Local imports
@@ -77,26 +77,65 @@ describe('IsNotSentence', () => {
 		]))).toBe('Portal 2 is witty, really clever, and not long, and .')
 		expect(text([{ adjective: 'witty', direction: 2 }])).toBe('Portal 2 is really witty.')
 
-		renderSentence()
-		const select = screen.getAllByRole('combobox', { name: 'Modifier' }).at(-1)!
-		expect(Array.from(select.querySelectorAll('option')).map((o) => [o.textContent, o.value])).toEqual([
-			['really', '2'],
-			['(none)', '1'],
-			['maybe', '0'],
-			['not', '-1'],
-			['really not', '-2'],
-		])
 	})
 
-	it('shows no modifier word at direction 1, only a chevron on hover or focus', () => {
-		renderSentence(withTrailingSlot([]))
-		const affordance = screen.getByTestId('modifier-affordance')
-		expect(affordance.getAttribute('class')).toMatch(/opacity-0/u)
-		expect(affordance.getAttribute('class')).toMatch(/group-hover\/item:opacity-100/u)
-		expect(affordance.getAttribute('class')).toMatch(/group-focus-within\/item:opacity-100/u)
-		// Takes no room in the line: it hangs over the word space before the adjective.
-		expect(screen.getByTestId('direction-anchor').className).toMatch(/\bw-0\b/u)
-		expect(screen.getByTestId('direction').parentElement?.className).toMatch(/\babsolute\b/u)
+	it('has no inline modifier control; focusing a word opens its options under the sentence', () => {
+		renderSentence()
+		expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: /Remove/u })).not.toBeInTheDocument()
+		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'false')
+
+		act(() => screen.getByDisplayValue('clever').focus())
+		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'true')
+		const options = screen.getByRole('toolbar', { name: 'Options for clever' })
+		// The modifiers, no "plain" option, then Remove.
+		expect(within(options).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent))
+			.toEqual(['really', 'maybe', 'not', 'really not', 'Remove clever'])
+		expect(within(options).getByRole('button', { name: 'really' })).toHaveAttribute('aria-pressed', 'true')
+		expect(within(options).getByRole('button', { name: 'not' })).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	it('toggles a modifier off when its pressed button is pressed again, and says so', () => {
+		const onChange = vi.fn()
+		render(<IsNotSentence name={'Portal 2'} slots={withTrailingSlot(TAGS)} onChange={onChange} onSubmit={vi.fn()} />)
+		act(() => screen.getByDisplayValue('clever').focus())
+		const options = screen.getByRole('toolbar', { name: 'Options for clever' })
+
+		fireEvent.click(within(options).getByRole('button', { name: 'really' }))
+		expect(onChange).toHaveBeenLastCalledWith(withTrailingSlot([TAGS[0], { adjective: 'clever', direction: 1 }]))
+		expect(screen.getByRole('status')).toHaveTextContent('Portal 2 is clever')
+
+		fireEvent.click(within(options).getByRole('button', { name: 'not' }))
+		expect(onChange).toHaveBeenLastCalledWith(withTrailingSlot([TAGS[0], { adjective: 'clever', direction: -1 }]))
+		expect(screen.getByRole('status')).toHaveTextContent('Portal 2 is not clever')
+	})
+
+	it('removes a word from its options, and offers no Remove for the blank', () => {
+		const onChange = vi.fn()
+		render(<IsNotSentence name={'Portal 2'} slots={withTrailingSlot(TAGS)} onChange={onChange} onSubmit={vi.fn()} />)
+		act(() => screen.getByDisplayValue('witty').focus())
+		fireEvent.click(screen.getByRole('button', { name: 'Remove witty' }))
+		expect(onChange).toHaveBeenLastCalledWith(withTrailingSlot([TAGS[1]]))
+		expect(screen.getByRole('status')).toHaveTextContent('Removed witty')
+
+		act(() => screen.getAllByRole('textbox').at(-1)!.focus())
+		expect(screen.getByRole('toolbar', { name: 'Options for this word' })).toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: /Remove/u })).not.toBeInTheDocument()
+	})
+
+	it('tabs from a word into its options, moves with the arrows, and on to the next word', () => {
+		renderSentence()
+		const clever = screen.getByDisplayValue('clever')
+		act(() => clever.focus())
+		fireEvent.keyDown(clever, { key: 'Tab' })
+		// One tab stop: the pressed modifier.
+		expect(document.activeElement).toHaveTextContent('really')
+		fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+		expect(document.activeElement).toHaveTextContent('maybe')
+		fireEvent.keyDown(document.activeElement!, { key: 'End' })
+		expect(document.activeElement).toHaveAccessibleName('Remove clever')
+		fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+		expect(document.activeElement).toBe(screen.getAllByRole('textbox').at(-1))
 	})
 
 	// Regression: a slot that grew on hover wrapped to the next line, stopped
@@ -160,11 +199,12 @@ describe('IsNotSentence', () => {
 	})
 
 
-	it('draws no underline under the direction words', () => {
+	it('marks modifier words with a dotted rule, not the adjectives\' solid one', () => {
 		renderSentence()
-		for (const select of screen.getAllByTestId('direction')) {
-			expect(select.parentElement?.className).not.toMatch(/border-b|underline/u)
-		}
+		const modifier = screen.getByTestId('modifier')
+		expect(modifier).toHaveTextContent('really')
+		expect(modifier).toHaveClass('decoration-dotted')
+		expect(modifier.className).not.toMatch(/border-b/u)
 	})
 
 	it('names the draft field by its sentence, not by the cycling hint', () => {

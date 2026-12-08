@@ -286,7 +286,8 @@ describe('CommunityRatings', () => {
 		expect(screen.getAllByRole('textbox')).toHaveLength(2)
 
 		const second = screen.getAllByRole('textbox')[1]
-		fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '-1' } })
+		act(() => second.focus())
+		fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'not' }))
 		fireEvent.change(second, { target: { value: 'long' } })
 		expect(screen.getAllByRole('textbox')).toHaveLength(3)
 
@@ -324,8 +325,10 @@ describe('CommunityRatings', () => {
 
 		const cozy = await screen.findByDisplayValue('cozy')
 		await waitFor(() => expect(cozy).not.toBeDisabled())
-		fireEvent.change(screen.getAllByRole('combobox', { name: 'Modifier' })[0], { target: { value: '2' } })
+		act(() => cozy.focus())
+		fireEvent.click(within(screen.getByRole('toolbar', { name: 'Options for cozy' })).getByRole('button', { name: 'really' }))
 		fireEvent.change(cozy, { target: { value: 'snug' } })
+		act(() => screen.getByDisplayValue('long').focus())
 		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
 
 		await act(async () => {
