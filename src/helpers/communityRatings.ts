@@ -321,13 +321,24 @@ export async function refreshGrantedScopes(): Promise<void> {
 	}
 }
 
-/** POST a community write; on a scope failure, refresh once and retry. */
-async function postWrite(method: string, body: unknown): Promise<void> {
-	const send = () => queryAPI(`/xrpc/${method}`, {
-		isAuthenticated: true,
-		method: 'POST',
-		body: JSON.stringify(body),
-	})
+/**
+ * POST a community write; on a scope failure, refresh once and retry.
+ *
+ * `signal` cancels the write only where cancelling is safe: before a request
+ * goes out. A request already on the wire is never aborted, because aborting
+ * the fetch wouldn't stop the server applying it. Callers that need the
+ * newest value to win (see useLatestSave) rely on that: when this resolves or
+ * rejects, nothing it sent is still in flight.
+ */
+async function postWrite(method: string, body: unknown, signal?: AbortSignal): Promise<void> {
+	const send = () => {
+		signal?.throwIfAborted()
+		return queryAPI(`/xrpc/${method}`, {
+			isAuthenticated: true,
+			method: 'POST',
+			body: JSON.stringify(body),
+		})
+	}
 
 	let resp = await send()
 	if (resp.ok) return
@@ -350,15 +361,20 @@ async function postWrite(method: string, body: unknown): Promise<void> {
 export async function putRatings(
 	subject: string,
 	ratings: { prompt: string; value: number | null }[],
+	signal?: AbortSignal,
 ): Promise<void> {
 	await postWrite(COMMUNITY_XRPC.putRatings, {
 		subject,
 		ratings: ratings.map(({ prompt, value }) => (value == null ? { prompt } : { prompt, value })),
-	})
+	}, signal)
 }
 
 /** Save the viewer's is/not review. An empty tag list deletes it. */
-export async function putIsNotReview(subject: IsNotSubject, tags: IsNotTag[]): Promise<void> {
-	await postWrite(COMMUNITY_XRPC.putIsNotReview, { subject, tags, locale: IS_NOT_LOCALE })
+export async function putIsNotReview(
+	subject: IsNotSubject,
+	tags: IsNotTag[],
+	signal?: AbortSignal,
+): Promise<void> {
+	await postWrite(COMMUNITY_XRPC.putIsNotReview, { subject, tags, locale: IS_NOT_LOCALE }, signal)
 }
 

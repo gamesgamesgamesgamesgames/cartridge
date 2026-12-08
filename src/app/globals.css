@@ -398,3 +398,49 @@ body {
   100% { transform: scale(1); }
 }
 
+
+/* Ratings (HAP-686). Every use sits behind motion-safe: with reduced motion
+   the stars and the save check change state instantly. */
+
+/* A star snapping in when a rating is placed. */
+@keyframes star-pop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.32) rotate(-6deg); }
+  65%  { transform: scale(0.94) rotate(2deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* Stars letting go when a rating is cleared. */
+@keyframes star-release {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(0.82); }
+  100% { transform: scale(1); }
+}
+
+/* A five-star rating throws a few sparks in the wordmark's colours. */
+@keyframes star-spark {
+  0%   { transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(var(--spark-angle)) translateY(-1.1rem) scale(0.2); opacity: 0; }
+}
+
+/* The save check: pops in, draws its stroke, rings once, then fades. */
+@keyframes save-check-pop {
+  0%   { transform: scale(0.4); }
+  60%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes save-check-draw {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+
+@keyframes save-ring {
+  0%   { transform: scale(0.5); opacity: 0.9; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+@keyframes save-check-out {
+  0%, 78% { opacity: 1; }
+  100%    { opacity: 0; }
+}
