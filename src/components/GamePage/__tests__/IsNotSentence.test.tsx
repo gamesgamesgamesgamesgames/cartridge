@@ -80,15 +80,16 @@ describe('IsNotSentence', () => {
 
 	})
 
-	it('has no inline modifier control; focusing a word opens its options under the sentence', () => {
+	it('has no inline modifier control; focusing a word opens its options just under it', () => {
 		renderSentence()
 		expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: /Remove/u })).not.toBeInTheDocument()
-		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'false')
+		expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
 
 		act(() => screen.getByDisplayValue('clever').focus())
-		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'true')
 		const options = screen.getByRole('toolbar', { name: 'Options for clever' })
+		// An overlay inside the word's own item, so it sits under that word.
+		expect(options).toHaveClass('absolute', 'top-full')
+		expect(options.parentElement).toContainElement(screen.getByDisplayValue('clever'))
 		// The modifiers, no "plain" option, then Remove.
 		expect(within(options).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent))
 			.toEqual(['really', 'maybe', 'not', 'really not', 'Remove clever'])
@@ -124,19 +125,19 @@ describe('IsNotSentence', () => {
 		expect(screen.queryByRole('button', { name: /Remove/u })).not.toBeInTheDocument()
 	})
 
-	it('tabs from a word into its options, moves with the arrows, and on to the next word', () => {
+	it('is one tab stop after the word, on the pressed modifier, and moves with the arrows', () => {
 		renderSentence()
 		const clever = screen.getByDisplayValue('clever')
 		act(() => clever.focus())
-		fireEvent.keyDown(clever, { key: 'Tab' })
-		// One tab stop: the pressed modifier.
-		expect(document.activeElement).toHaveTextContent('really')
+		const buttons = within(screen.getByRole('toolbar', { name: 'Options for clever' })).getAllByRole('button')
+		expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1, -1, -1])
+		act(() => buttons[0].focus())
 		fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
 		expect(document.activeElement).toHaveTextContent('maybe')
 		fireEvent.keyDown(document.activeElement!, { key: 'End' })
 		expect(document.activeElement).toHaveAccessibleName('Remove clever')
-		fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
-		expect(document.activeElement).toBe(screen.getAllByRole('textbox').at(-1))
+		fireEvent.keyDown(document.activeElement!, { key: 'Home' })
+		expect(document.activeElement).toHaveTextContent('really')
 	})
 
 	it('starts the next word\'s options fresh after a Remove, so Tab never lands on Remove again', () => {
@@ -146,36 +147,33 @@ describe('IsNotSentence', () => {
 			return <IsNotSentence name={'Portal 2'} slots={slots} onChange={setSlots} onSubmit={vi.fn()} />
 		}
 		render(<Harness />)
-		const witty = screen.getByDisplayValue('witty')
-		act(() => witty.focus())
-		fireEvent.keyDown(witty, { key: 'Tab' })
-		fireEvent.keyDown(document.activeElement!, { key: 'End' })
-		expect(document.activeElement).toHaveAccessibleName('Remove witty')
-		fireEvent.click(document.activeElement!)
+		act(() => screen.getByDisplayValue('witty').focus())
+		const remove = screen.getByRole('button', { name: 'Remove witty' })
+		act(() => remove.focus())
+		fireEvent.click(remove)
 
-		const clever = screen.getByDisplayValue('clever')
-		act(() => clever.focus())
-		fireEvent.keyDown(clever, { key: 'Tab' })
-		expect(document.activeElement).toHaveTextContent('really')
+		act(() => screen.getByDisplayValue('clever').focus())
+		const buttons = within(screen.getByRole('toolbar', { name: 'Options for clever' })).getAllByRole('button')
+		expect(buttons.find((b) => b.tabIndex === 0)).toHaveTextContent('really')
 	})
 
 	it('Escape in the options goes back to the word, and Escape in the word closes them', () => {
 		renderSentence()
 		const clever = screen.getByDisplayValue('clever')
 		act(() => clever.focus())
-		fireEvent.keyDown(clever, { key: 'Tab' })
+		act(() => screen.getByRole('button', { name: 'maybe' }).focus())
 		fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
 		expect(document.activeElement).toBe(clever)
 		fireEvent.keyDown(clever, { key: 'Escape' })
-		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'false')
+		expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
 	})
 
-	it('draws the options\' focus ring outside the button in the text colour, clear of the pressed fill', () => {
+	it('draws the options\' focus ring inside the button in the text colour, clear of the pressed fill', () => {
 		renderSentence()
 		act(() => screen.getByDisplayValue('clever').focus())
 		const pressed = screen.getByRole('button', { name: 'really' })
-		expect(pressed).toHaveClass('focus-visible:outline-foreground', 'focus-visible:outline-offset-1')
-		expect(pressed.parentElement).toHaveClass('gap-1')
+		expect(pressed).toHaveClass('bg-primary', 'focus-visible:ring-foreground', 'focus-visible:ring-inset')
+		expect(pressed.className).not.toMatch(/ring-primary|ring-ring/u)
 	})
 
 	// Regression: a slot that grew on hover wrapped to the next line, stopped
@@ -239,12 +237,11 @@ describe('IsNotSentence', () => {
 	})
 
 
-	it('marks modifier words with a dotted rule, not the adjectives\' solid one', () => {
+	it('shows modifier words as plain muted text, not as fields', () => {
 		renderSentence()
 		const modifier = screen.getByTestId('modifier')
 		expect(modifier).toHaveTextContent('really')
-		expect(modifier).toHaveClass('decoration-dotted')
-		expect(modifier.className).not.toMatch(/border-b/u)
+		expect(modifier.className).not.toMatch(/border-b|underline/u)
 	})
 
 	it('names the draft field by its sentence, not by the cycling hint', () => {

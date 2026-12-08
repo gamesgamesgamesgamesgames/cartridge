@@ -2,15 +2,7 @@
 
 // Module imports
 import { Trash2 } from 'lucide-react'
-import {
-	type FocusEvent,
-	Fragment,
-	type KeyboardEvent,
-	type ReactNode,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 
 // Local imports
 import { cn } from '@/lib/utils'
@@ -91,9 +83,11 @@ function InlineSlot(props: Readonly<{ text: string; hint?: string; className?: s
 const FIELD = 'absolute inset-0 size-full min-w-0 border-0 bg-transparent p-0 [font:inherit] [letter-spacing:inherit] outline-none'
 
 /**
- * The options for the focused word, docked under the sentence: the modifiers
- * as toggle buttons (pressing the pressed one makes the word plain again),
- * then Remove. A toolbar: one tab stop, arrow keys move between buttons.
+ * A word's options, in a strip just under the word while it (or the strip)
+ * has focus: the modifiers as toggle buttons (pressing the pressed one makes
+ * the word plain again), then Remove. Out of flow, so it never moves the
+ * sentence. A toolbar: one tab stop, arrow keys and Home/End move between
+ * buttons, Escape goes back to the word.
  */
 function WordOptions(props: Readonly<{
 	slot: IsNotTag
@@ -101,24 +95,21 @@ function WordOptions(props: Readonly<{
 	disabled?: boolean
 	onDirection: (direction: Direction) => void
 	onRemove: () => void
-	onTabOut: (event: KeyboardEvent<HTMLDivElement>) => void
+	onEscape: () => void
 }>) {
-	const { slot, removable, disabled, onDirection, onRemove, onTabOut } = props
-	const ref = useRef<HTMLDivElement>(null)
+	const { slot, removable, disabled, onDirection, onRemove, onEscape } = props
+	const ref = useRef<HTMLSpanElement>(null)
 	// Tab lands on the pressed modifier, or the first.
 	const [focusIndex, setFocusIndex] = useState(() => Math.max(0, MODIFIERS.findIndex((d) => d.value === slot.direction)))
 	const adjective = slot.adjective.trim()
 
-	function buttons() {
-		return [...(ref.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-	}
-
-	function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-		if (event.key === 'Tab' || event.key === 'Escape') {
-			onTabOut(event)
+	function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
+		if (event.key === 'Escape') {
+			event.preventDefault()
+			onEscape()
 			return
 		}
-		const all = buttons()
+		const all = [...(ref.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
 		const current = all.indexOf(document.activeElement as HTMLButtonElement)
 		let next = -1
 		if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % all.length
@@ -131,15 +122,20 @@ function WordOptions(props: Readonly<{
 		all[next]?.focus()
 	}
 
-	const option = 'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-sm [@media(pointer:coarse)]:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:opacity-50'
+	// min-h-6: a 24px target (WCAG 2.5.8). The ring is inset and in the text
+	// colour, so it shows on the pressed fill and never touches a neighbour.
+	const option = 'inline-flex min-h-6 items-center gap-1 rounded px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset'
 
 	return (
-		<div
+		<span
 			ref={ref}
 			role={'toolbar'}
 			aria-label={adjective ? `Options for ${adjective}` : 'Options for this word'}
 			data-testid={'word-options'}
-			className={'flex flex-wrap items-center gap-1'}
+			className={cn(
+				'absolute top-full left-0 z-20 mt-0.5 flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-xs leading-none font-normal whitespace-nowrap shadow-md',
+				'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150',
+			)}
 			onKeyDown={handleKeyDown}>
 			{MODIFIERS.map((direction, index) => {
 				const pressed = slot.direction === direction.value
@@ -154,37 +150,29 @@ function WordOptions(props: Readonly<{
 						onMouseDown={(event) => event.preventDefault()}
 						onFocus={() => setFocusIndex(index)}
 						onClick={() => onDirection(pressed ? PLAIN : direction.value)}
-						className={cn(
-							option,
-							pressed
-								? 'bg-primary font-medium text-primary-foreground'
-								: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-						)}>
+						className={cn(option, pressed ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
 						{direction.modifier}
 					</button>
 				)
 			})}
 			{removable && (
-				// The divider wraps with Remove, never alone at a line end.
-				<span className={'flex items-center'}>
-					<span aria-hidden={'true'} className={'mx-0.5 h-5 w-px shrink-0 bg-border'} />
+				<>
+					<span aria-hidden={'true'} className={'mx-0.5 h-4 w-px bg-border'} />
 					<button
 						type={'button'}
 						aria-label={`Remove ${adjective}`}
-						title={`Remove ${adjective}`}
 						tabIndex={focusIndex === MODIFIERS.length ? 0 : -1}
 						disabled={disabled}
 						onMouseDown={(event) => event.preventDefault()}
 						onFocus={() => setFocusIndex(MODIFIERS.length)}
 						onClick={onRemove}
-						className={cn(option, 'gap-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive')}>
-						<Trash2 aria-hidden={'true'} className={'size-3.5'} />
-						{/* The word only where the strip has room for it on one row. */}
-						<span aria-hidden={'true'} className={'hidden @[20rem]:inline'}>{'Remove'}</span>
+						className={cn(option, 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive')}>
+						<Trash2 aria-hidden={'true'} className={'size-3'} />
+						<span aria-hidden={'true'}>{'Remove'}</span>
 					</button>
-				</span>
+				</>
 			)}
-		</div>
+		</span>
 	)
 }
 
@@ -259,10 +247,7 @@ function AdjectiveSlot(props: Readonly<{
  * heartfelt and not long". The user's words are full strength. The trailing
  * blank and the words around it (", and", the full stop) are dimmed until it
  * has text, so the sentence that would be submitted reads on its own.
- *
- * Focusing a word opens its options (WordOptions) in a strip under the
- * sentence. The strip pushes what follows the sentence down, never the
- * sentence itself, and never covers the lines being typed in.
+ * Focusing a word opens its options just under it (WordOptions).
  */
 export function IsNotSentence(props: Props) {
 	const { name, slots, disabled, onChange, onSubmit, saveCount = 0 } = props
@@ -271,32 +256,17 @@ export function IsNotSentence(props: Props) {
 	// is a pending extra item.
 	const filledCount = lastIndex
 
-	const wrapper = useRef<HTMLDivElement>(null)
 	const sentence = useRef<HTMLParagraphElement>(null)
-	const row = useRef<HTMLDivElement>(null)
-	// The word whose options are open; null while focus is outside.
-	const [active, setActive] = useState<number | null>(null)
 	const [announcement, setAnnouncement] = useState('')
-	// Bumped by each removal, so the strip for the word that slides into the
-	// removed one's place starts fresh instead of on Remove.
+	// Bumped by each removal, so the strips start fresh: the word that slides
+	// into the removed one's place mustn't open with Remove focused.
 	const [removals, setRemovals] = useState(0)
-	// Where the strip sits: under the active word, kept inside the column.
-	const [offset, setOffset] = useState(0)
-
-	const open = active !== null && active <= lastIndex
+	// The word whose options are open: the one with focus, in it or its strip.
+	const [active, setActive] = useState<number | null>(null)
 
 	function inputs() {
 		return [...(sentence.current?.querySelectorAll('input') ?? [])]
 	}
-
-	useLayoutEffect(() => {
-		if (!open || !wrapper.current || !row.current) return
-		const word = sentence.current?.querySelectorAll('[data-item]')[active]
-		if (!word) return
-		const left = word.getBoundingClientRect().left - wrapper.current.getBoundingClientRect().left
-		const room = wrapper.current.clientWidth - row.current.scrollWidth
-		setOffset(Math.max(0, Math.min(left, room)))
-	}, [open, active, slots])
 
 	function sentenceFor(next: IsNotTag) {
 		const modifier = directionModifier(next.direction)
@@ -317,22 +287,13 @@ export function IsNotSentence(props: Props) {
 		onChange(dropEmptySlots(slots.filter((_, i) => i !== index)))
 		setAnnouncement(`Removed ${removed}`)
 		setRemovals((count) => count + 1)
-		// The word that slid into its place (or the blank) takes the caret.
+		// The pressed button goes with its word; the word that slid into its
+		// place (or the blank) takes focus, so it isn't lost.
 		requestAnimationFrame(() => inputs()[index]?.focus())
 	}
 
 	function handleKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
-		// Tab steps into this word's options before the next word.
-		if (event.key === 'Tab' && !event.shiftKey && open) {
-			const target = row.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
-			if (target) {
-				event.preventDefault()
-				target.focus()
-			}
-			return
-		}
-		if (event.key === 'Escape' && open) {
-			event.preventDefault()
+		if (event.key === 'Escape') {
 			setActive(null)
 			return
 		}
@@ -343,21 +304,6 @@ export function IsNotSentence(props: Props) {
 		else onSubmit()
 	}
 
-	function handleStripTab(event: KeyboardEvent<HTMLDivElement>) {
-		if (active === null) return
-		// Escape and Shift+Tab go back to the word; Tab goes on to the next one.
-		const back = event.key === 'Escape' || event.shiftKey
-		const target = back ? inputs()[active] : inputs()[active + 1]
-		// Past the last word, Tab carries on to whatever follows the form.
-		if (!target) return
-		event.preventDefault()
-		target.focus()
-	}
-
-	function handleBlur(event: FocusEvent<HTMLDivElement>) {
-		if (!wrapper.current?.contains(event.relatedTarget as Node | null)) setActive(null)
-	}
-
 	function item(slot: IsNotTag, index: number, after: ReactNode) {
 		const filled = slot.adjective.trim() !== ''
 		const last = index === lastIndex
@@ -366,20 +312,13 @@ export function IsNotSentence(props: Props) {
 			// No break inside an item, or before its comma or full stop.
 			<span
 				data-item={''}
-				className={'whitespace-nowrap'}
-				onFocus={() => setActive(index)}>
+				className={'relative whitespace-nowrap'}
+				onFocus={() => setActive(index)}
+				onBlur={(event) => {
+					if (!event.currentTarget.contains(event.relatedTarget)) setActive((current) => (current === index ? null : current))
+				}}>
 				{modifier && (
-					// The modifier reads as a word. A dotted rule says it can be
-					// changed; a click opens the word's options.
-					<span
-						data-testid={'modifier'}
-						className={'cursor-pointer font-medium text-muted-foreground underline decoration-muted-foreground/50 decoration-dotted underline-offset-4'}
-						onMouseDown={(event) => {
-							event.preventDefault()
-							inputs()[index]?.focus()
-						}}>
-						{`${modifier} `}
-					</span>
+					<span data-testid={'modifier'} className={'font-medium text-muted-foreground'}>{`${modifier} `}</span>
 				)}
 				<AdjectiveSlot
 					value={slot.adjective}
@@ -395,6 +334,15 @@ export function IsNotSentence(props: Props) {
 					// Left to right, a beat apart, so the sentence reads as it inks.
 					ink={saveCount > 0 && filled && !last ? { key: saveCount, delay: Math.min(index, 8) * 90 } : undefined}
 				/>
+				{active === index && <WordOptions
+					key={removals}
+					slot={slot}
+					removable={!last && filled}
+					disabled={disabled}
+					onDirection={(direction) => setDirection(index, direction)}
+					onRemove={() => remove(index)}
+					onEscape={() => inputs()[index]?.focus()}
+				/>}
 				{after}
 			</span>
 		)
@@ -402,10 +350,9 @@ export function IsNotSentence(props: Props) {
 
 	// What joins the blank to the filled items: " and" after one, ", and" after more.
 	const pendingJoiner = listJoiner(filledCount, filledCount + 1).trimEnd()
-	const activeSlot = open ? slots[active] : null
 
 	return (
-		<div ref={wrapper} className={'@container'} onBlur={handleBlur}>
+		<>
 			<p ref={sentence} className={'text-base leading-loose break-words'}>
 				<span className={'font-semibold'}>{name}</span>{' is '}
 				{/*
@@ -447,37 +394,7 @@ export function IsNotSentence(props: Props) {
 					)
 				})}
 			</p>
-
-			{/*
-			  The word's options. In the flow below the sentence, so it can't cover
-			  a line someone is typing in; it opens by growing its row (animated
-			  when motion is allowed), which moves only what comes after the form.
-			*/}
-			<div
-				data-testid={'word-options-row'}
-				data-open={open}
-				className={cn('grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-				<div className={'min-h-0 overflow-hidden'} inert={!open}>
-					<div
-						ref={row}
-						className={'w-fit max-w-full pt-1.5 pb-0.5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out'}
-						style={{ transform: `translateX(${offset}px)` }}>
-						{activeSlot && (
-							<WordOptions
-								key={`${active}:${removals}`}
-								slot={activeSlot}
-								removable={active !== lastIndex && activeSlot.adjective.trim() !== ''}
-								disabled={disabled}
-								onDirection={(direction) => setDirection(active!, direction)}
-								onRemove={() => remove(active!)}
-								onTabOut={handleStripTab}
-							/>
-						)}
-					</div>
-				</div>
-			</div>
-
 			<span role={'status'} aria-live={'polite'} className={'sr-only'}>{announcement}</span>
-		</div>
+		</>
 	)
 }
