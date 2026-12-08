@@ -42,6 +42,7 @@ import {
 	type CollectionSummaryView,
 } from '@/helpers/lexicons/games/gamesgamesgamesgames/defs.defs'
 import { type GameFeedGame } from '@/helpers/API'
+import { formatMultiplayerModes } from '@/helpers/formatMultiplayerModes'
 import { type GameRecord } from '@/typedefs/GameRecord'
 import { VerifiedBadge } from '@/components/VerifiedBadge/VerifiedBadge'
 import { type PopfeedReview } from '@/helpers/lexicons/games/gamesgamesgamesgames/getReviews.defs'
@@ -138,7 +139,7 @@ export function GameLayoutContent(props: Props) {
 	const hasVideos = Boolean(gameRecord.videos?.length)
 	const hasCredits = Boolean(gameRecord.actorCredits?.length)
 	const hasExternalIds = gameRecord.externalIds && Object.entries(gameRecord.externalIds).some(([k, v]) => k !== '$type' && v != null)
-	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || Boolean(gameRecord.multiplayerModes?.length)
+	const hasMeta = hasExternalIds || Boolean(gameRecord.websites?.length) || Boolean(gameRecord.languageSupports?.length) || formatMultiplayerModes(gameRecord.multiplayerModes).length > 0
 	const hasScores = hasExternalScores(gameRecord.externalReviews)
 	const hasLiveStreams = liveStreams.length > 0
 	const hasSidebar = hasLiveStreams || Boolean(community) || Boolean(parentGame) || hasScores || Boolean(gameRecord.timeToBeat) || Boolean(gameRecord.alternativeNames?.length) || Boolean(gameRecord.orgCredits?.length) || hasMeta
