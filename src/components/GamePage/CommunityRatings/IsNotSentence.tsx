@@ -2,7 +2,7 @@
 
 // Module imports
 import { Trash2 } from 'lucide-react'
-import { Fragment, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 // Local imports
 import { cn } from '@/lib/utils'
@@ -102,6 +102,18 @@ function WordOptions(props: Readonly<{
 	// Tab lands on the pressed modifier, or the first.
 	const [focusIndex, setFocusIndex] = useState(() => Math.max(0, MODIFIERS.findIndex((d) => d.value === slot.direction)))
 	const adjective = slot.adjective.trim()
+	// Anchored under the word's start; near the right edge it slides left so
+	// it stays inside the sentence's column and the viewport.
+	const [shift, setShift] = useState(0)
+	useLayoutEffect(() => {
+		const strip = ref.current
+		const column = strip?.closest('p')
+		if (!strip || !column) return
+		const box = strip.getBoundingClientRect()
+		const right = Math.min(column.getBoundingClientRect().right, document.documentElement.clientWidth)
+		const left = Math.max(column.getBoundingClientRect().left, 0)
+		setShift(Math.max(left - box.left, Math.min(0, right - box.right)))
+	}, [removable])
 
 	function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
 		if (event.key === 'Escape') {
@@ -132,6 +144,7 @@ function WordOptions(props: Readonly<{
 			role={'toolbar'}
 			aria-label={adjective ? `Options for ${adjective}` : 'Options for this word'}
 			data-testid={'word-options'}
+			style={shift ? { transform: `translateX(${shift}px)` } : undefined}
 			className={cn(
 				'absolute top-full left-0 z-20 mt-0.5 flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-xs leading-none font-normal whitespace-nowrap shadow-md',
 				'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150',
