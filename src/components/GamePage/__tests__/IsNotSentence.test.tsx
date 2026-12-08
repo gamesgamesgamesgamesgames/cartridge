@@ -60,7 +60,7 @@ describe('IsNotSentence', () => {
 			// What a reader sees: the modifier twins, not the selects' option lists.
 			const p = container.querySelector('p')!.cloneNode(true) as HTMLElement
 			p.querySelectorAll('select').forEach((select) => select.remove())
-			const out = p.textContent?.replace(/\u200b/gu, '')
+			const out = p.textContent?.replace(/\u200b/gu, '').replace(/\u00a0/gu, ' ')
 			unmount()
 			return out
 		}
@@ -110,7 +110,7 @@ describe('IsNotSentence', () => {
 		const STATE = /^(?:group-hover\/\w+|group-focus-within\/\w+|group-focus\/\w+|hover|focus|focus-visible|focus-within|active|has-\[[^\]]+\]):/u
 		// Utilities that move or resize a box. Colour, opacity, outline, shadow
 		// and transforms are fine: they don't touch the flow.
-		const LAYOUT = /^-?(?:w|h|size|min-w|min-h|max-w|max-h|p[xytrbl]?|m[xytrbl]?|gap|inset|top|right|bottom|left|leading|tracking|border(?:-[xytrbl])?(?:-\d+)?|text-(?:xs|sm|base|lg|\d?xl)|font-(?:thin|light|normal|medium|semibold|bold|extrabold|black)|hidden|block|inline|flex|grid|absolute|relative|static)(?:-|$)/u
+		const LAYOUT = /^-?(?:w|h|size|min-w|min-h|max-w|max-h|p[xytrbl]?|m[xytrbl]?|gap|inset|top|right|bottom|left|leading|tracking|text-(?:xs|sm|base|lg|\d?xl)|font-(?:thin|light|normal|medium|semibold|bold|extrabold|black)|hidden|block|inline|flex|grid|absolute|relative|static)(?:-|$)|^border(?:-[xytrbl])?(?:-\d+)?$/u
 		const offenders: string[] = []
 		for (const element of container.querySelectorAll('*')) {
 			for (const token of (element.getAttribute('class') ?? '').split(/\s+/u)) {
@@ -146,8 +146,12 @@ describe('IsNotSentence', () => {
 
 	it('dims the blank\'s joiner and full stop, but not the user\'s words', () => {
 		const { container } = renderSentence(withTrailingSlot([{ adjective: 'witty', direction: 1 }, { adjective: 'long', direction: -1 }]))
-		expect(screen.getByTestId('pending-joiner')).toHaveTextContent(', and')
+		expect(screen.getByTestId('pending-comma')).toHaveTextContent(',')
+		expect(screen.getByTestId('pending-comma')).toHaveClass('text-muted-foreground')
+		expect(screen.getByTestId('pending-joiner')).toHaveTextContent('and')
 		expect(screen.getByTestId('pending-joiner')).toHaveClass('text-muted-foreground')
+		// "and" wraps with the blank, never alone at the end of a line.
+		expect(screen.getByTestId('pending-joiner').parentElement).toHaveClass('whitespace-nowrap')
 		expect(screen.getByTestId('pending-stop')).toHaveClass('text-muted-foreground')
 		for (const input of screen.getAllByRole('textbox').slice(0, 2)) {
 			expect(input.parentElement?.className).not.toMatch(/muted/u)

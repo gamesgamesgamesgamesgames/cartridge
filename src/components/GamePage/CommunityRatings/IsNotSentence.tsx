@@ -29,6 +29,8 @@ type Props = Readonly<{
 	onSubmit: () => void
 }>
 
+const LONGEST_HINT = GAME_ADJECTIVES.reduce((a, b) => (b.length > a.length ? b : a))
+
 /**
  * A control that sizes itself to its text, so it sits in the sentence like a
  * word. A hidden twin sets the width; when the field is empty the twin shows
@@ -52,6 +54,15 @@ function InlineSlot(props: Readonly<{ text: string; hint?: string; className?: s
 				{text || hint}
 				{'​'}
 			</span>
+			{showHint && (
+				// Holds the blank at the longest hint's width, so the sentence
+				// doesn't reflow (or rewrap) each time the hint changes.
+				// Drawn as generated content, so it isn't part of the sentence's text.
+				<span
+					aria-hidden={'true'}
+					data-reserve={LONGEST_HINT}
+					className={'invisible col-start-1 row-start-1 whitespace-pre font-normal italic after:content-[attr(data-reserve)]'} />
+			)}
 			{children}
 		</span>
 	)
@@ -109,7 +120,7 @@ function DirectionSelect(props: Readonly<{
 					<ChevronDown
 						aria-hidden={'true'}
 						data-testid={'modifier-affordance'}
-						className={'size-[0.6em] opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100'}
+						className={'size-[0.6em] opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-60'}
 					/>
 					{select}
 				</span>
@@ -157,7 +168,10 @@ function AdjectiveSlot(props: Readonly<{
 					// border, so the slot's box never changes.
 					? 'border-b border-foreground focus-within:shadow-[inset_0_-1px_0_0_var(--foreground)]'
 					// An empty blank: a fixed-width dashed rule, so it reads as "type here".
-					: cn('border-b-2 border-dashed border-muted-foreground', !withHint && 'min-w-16'),
+					: cn(
+						'border-b-2 border-dashed border-muted-foreground focus-within:border-foreground',
+						!withHint && 'min-w-16',
+					),
 			)}>
 			<input
 				aria-label={label}
@@ -250,15 +264,21 @@ export function IsNotSentence(props: Props) {
 		<p className={'text-base leading-loose break-words [word-spacing:0.12em]'}>
 			<span className={'font-semibold'}>{name}</span>{' is '}
 			{/*
-			  One keyed list, and every entry is [joiner, item] in the same shape,
-			  so a slot keeps its field (and focus) as it goes from blank to filled.
+			  One keyed list, and every entry has the same shape, so a slot keeps
+			  its field (and focus) as it goes from blank to filled.
 			*/}
 			{slots.map((slot, index) => {
 				const pending = index === lastIndex
 				const before = listJoiner(index, filledCount).replace(/^,/u, '')
+				// The blank's joiner splits in two: its comma stays on the line of
+				// the word before, and "and" wraps with the blank, so a wrap never
+				// strands a dimmed "and" at the end of a line.
+				const comma = pending && pendingJoiner.startsWith(',')
+					? <span data-testid={'pending-comma'} className={'text-muted-foreground'}>{','}</span>
+					: null
 				const joiner = pending
 					? (pendingJoiner
-						? <span data-testid={'pending-joiner'} className={'text-muted-foreground'}>{`${pendingJoiner} `}</span>
+						? <span data-testid={'pending-joiner'} className={'text-muted-foreground'}>{`${pendingJoiner.replace(/^,?\s*/u, '')} `}</span>
 						: null)
 					: (before || null)
 				const after = pending
@@ -266,8 +286,13 @@ export function IsNotSentence(props: Props) {
 					: (index + 1 < filledCount && listJoiner(index + 1, filledCount).startsWith(',') ? ',' : null)
 				return (
 					<Fragment key={index}>
-						{joiner}
-						{item(slot, index, after)}
+						{comma}
+						{/* The break point before "and", outside the no-wrap span. */}
+						{pending && pendingJoiner ? ' ' : null}
+						<span className={cn(pending && 'whitespace-nowrap')}>
+							{joiner}
+							{item(slot, index, after)}
+						</span>
 					</Fragment>
 				)
 			})}
