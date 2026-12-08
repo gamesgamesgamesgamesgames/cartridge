@@ -62,8 +62,13 @@ const FIELD = 'absolute inset-0 size-full min-w-0 border-0 bg-transparent p-0 [f
 
 /**
  * The modifier before an adjective ("really", "maybe", "not", "really not").
- * Direction 1 has no word, so the sentence reads clean; there the select
- * shrinks to a small chevron that shows on hover or focus.
+ * Direction 1 has no word, so the sentence reads clean; there the select is a
+ * small chevron that shows on hover or focus.
+ *
+ * Hover and focus never change layout here. An item that grew on hover could
+ * wrap out from under the cursor, shrink back, be hovered again, and flicker.
+ * So the wordless chevron takes no room in the line at all: it sits in the
+ * word space before the adjective, which the sentence widens for it.
  */
 function DirectionSelect(props: Readonly<{
 	value: Direction
@@ -72,37 +77,53 @@ function DirectionSelect(props: Readonly<{
 }>) {
 	const { value, disabled, onChange } = props
 	const modifier = directionModifier(value)
+
+	const select = (
+		<select
+			aria-label={'Modifier'}
+			className={cn(FIELD, 'cursor-pointer appearance-none text-transparent')}
+			data-testid={'direction'}
+			disabled={disabled}
+			value={value}
+			onChange={(event) => onChange(Number(event.target.value) as Direction)}>
+			{DIRECTIONS.map((direction) => (
+				<option key={direction.value} value={direction.value} className={'text-foreground'}>
+					{direction.option}
+				</option>
+			))}
+		</select>
+	)
+
+	const focusRing = 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring'
+
+	if (!modifier) {
+		return (
+			// Zero width in the line; the chevron and its select hang left of the
+			// adjective, over the word space.
+			<span data-testid={'direction-anchor'} className={'relative inline-block w-0 align-baseline'}>
+				<span
+					className={cn(
+						'absolute right-0 bottom-[-0.45em] flex h-[1.4em] w-[0.6em] items-center justify-center rounded-sm text-muted-foreground',
+						focusRing,
+					)}>
+					<ChevronDown
+						aria-hidden={'true'}
+						data-testid={'modifier-affordance'}
+						className={'size-[0.6em] opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100'}
+					/>
+					{select}
+				</span>
+			</span>
+		)
+	}
+
 	return (
-		<span
-			className={cn(
-				'relative inline-grid rounded-sm align-baseline font-medium text-muted-foreground',
-				'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-				// With no word, the slot takes no room until the item is hovered or
-				// focused, so the sentence reads clean at rest.
-				!modifier && 'w-0 overflow-hidden group-hover/item:w-3.5 group-focus-within/item:w-3.5 motion-safe:transition-[width]',
-			)}>
+		<span className={cn('relative inline-grid rounded-sm align-baseline font-medium text-muted-foreground', focusRing)}>
 			<span aria-hidden={'true'} className={'col-start-1 row-start-1 whitespace-pre'}>
 				{/* The space is part of the twin so the sentence reads "not long". */}
-				{modifier ? `${modifier} ` : (
-					<ChevronDown
-						data-testid={'modifier-affordance'}
-						className={'inline size-3 opacity-0 group-hover/item:opacity-100 group-focus-within/item:opacity-100'}
-					/>
-				)}
+				{`${modifier} `}
 			</span>
-			<select
-				aria-label={'Modifier'}
-				className={cn(FIELD, 'cursor-pointer appearance-none text-transparent')}
-				data-testid={'direction'}
-				disabled={disabled}
-				value={value}
-				onChange={(event) => onChange(Number(event.target.value) as Direction)}>
-				{DIRECTIONS.map((direction) => (
-					<option key={direction.value} value={direction.value} className={'text-foreground'}>
-						{direction.option}
-					</option>
-				))}
-			</select>
+			{select}
 		</span>
 	)
 }
@@ -132,7 +153,9 @@ function AdjectiveSlot(props: Readonly<{
 			className={cn(
 				'font-semibold',
 				value
-					? 'border-b border-foreground focus-within:border-b-2'
+					// Focus thickens the rule with an inset shadow, not a wider
+					// border, so the slot's box never changes.
+					? 'border-b border-foreground focus-within:shadow-[inset_0_-1px_0_0_var(--foreground)]'
 					// An empty blank: a fixed-width dashed rule, so it reads as "type here".
 					: cn('border-b-2 border-dashed border-muted-foreground', !withHint && 'min-w-16'),
 			)}>
@@ -223,7 +246,8 @@ export function IsNotSentence(props: Props) {
 	const pendingJoiner = listJoiner(filledCount, filledCount + 1).trimEnd()
 
 	return (
-		<p className={'text-base leading-loose break-words'}>
+		// Wider word spaces leave room for the hover chevron (see DirectionSelect).
+		<p className={'text-base leading-loose break-words [word-spacing:0.12em]'}>
 			<span className={'font-semibold'}>{name}</span>{' is '}
 			{/*
 			  One keyed list, and every entry is [joiner, item] in the same shape,

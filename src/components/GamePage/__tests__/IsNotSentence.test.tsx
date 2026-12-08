@@ -94,10 +94,37 @@ describe('IsNotSentence', () => {
 		expect(affordance.getAttribute('class')).toMatch(/opacity-0/u)
 		expect(affordance.getAttribute('class')).toMatch(/group-hover\/item:opacity-100/u)
 		expect(affordance.getAttribute('class')).toMatch(/group-focus-within\/item:opacity-100/u)
-		// Takes no room at rest.
-		expect(screen.getByTestId('direction').parentElement?.className).toMatch(/\bw-0\b.*group-focus-within\/item:w-3\.5/u)
+		// Takes no room in the line: it hangs over the word space before the adjective.
+		expect(screen.getByTestId('direction-anchor').className).toMatch(/\bw-0\b/u)
+		expect(screen.getByTestId('direction').parentElement?.className).toMatch(/\babsolute\b/u)
 	})
 
+	// Regression: a slot that grew on hover wrapped to the next line, stopped
+	// being hovered, shrank back under the cursor and flickered (HAP-687).
+	it('never changes layout on hover or focus', () => {
+		const { container } = renderSentence(withTrailingSlot([
+			{ adjective: 'witty', direction: 1 },
+			{ adjective: 'clever', direction: 2 },
+			{ adjective: 'long', direction: -1 },
+		]))
+		const STATE = /^(?:group-hover\/\w+|group-focus-within\/\w+|group-focus\/\w+|hover|focus|focus-visible|focus-within|active|has-\[[^\]]+\]):/u
+		// Utilities that move or resize a box. Colour, opacity, outline, shadow
+		// and transforms are fine: they don't touch the flow.
+		const LAYOUT = /^-?(?:w|h|size|min-w|min-h|max-w|max-h|p[xytrbl]?|m[xytrbl]?|gap|inset|top|right|bottom|left|leading|tracking|border(?:-[xytrbl])?(?:-\d+)?|text-(?:xs|sm|base|lg|\d?xl)|font-(?:thin|light|normal|medium|semibold|bold|extrabold|black)|hidden|block|inline|flex|grid|absolute|relative|static)(?:-|$)/u
+		const offenders: string[] = []
+		for (const element of container.querySelectorAll('*')) {
+			for (const token of (element.getAttribute('class') ?? '').split(/\s+/u)) {
+				let utility = token
+				let stateful = false
+				while (STATE.test(utility)) {
+					utility = utility.replace(STATE, '')
+					stateful = true
+				}
+				if (stateful && LAYOUT.test(utility)) offenders.push(token)
+			}
+		}
+		expect(offenders).toEqual([])
+	})
 
 	it('starts a new review with one empty slot', () => {
 		renderSentence(withTrailingSlot([]))
