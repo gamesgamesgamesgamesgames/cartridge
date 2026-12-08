@@ -114,7 +114,7 @@ function WordOptions(props: Readonly<{
 	}
 
 	function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-		if (event.key === 'Tab') {
+		if (event.key === 'Tab' || event.key === 'Escape') {
 			onTabOut(event)
 			return
 		}
@@ -131,7 +131,7 @@ function WordOptions(props: Readonly<{
 		all[next]?.focus()
 	}
 
-	const option = 'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-sm [@media(pointer:coarse)]:min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50'
+	const option = 'inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-sm [@media(pointer:coarse)]:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground disabled:opacity-50'
 
 	return (
 		<div
@@ -139,7 +139,7 @@ function WordOptions(props: Readonly<{
 			role={'toolbar'}
 			aria-label={adjective ? `Options for ${adjective}` : 'Options for this word'}
 			data-testid={'word-options'}
-			className={'flex flex-wrap items-center'}
+			className={'flex flex-wrap items-center gap-1'}
 			onKeyDown={handleKeyDown}>
 			{MODIFIERS.map((direction, index) => {
 				const pressed = slot.direction === direction.value
@@ -277,6 +277,9 @@ export function IsNotSentence(props: Props) {
 	// The word whose options are open; null while focus is outside.
 	const [active, setActive] = useState<number | null>(null)
 	const [announcement, setAnnouncement] = useState('')
+	// Bumped by each removal, so the strip for the word that slides into the
+	// removed one's place starts fresh instead of on Remove.
+	const [removals, setRemovals] = useState(0)
 	// Where the strip sits: under the active word, kept inside the column.
 	const [offset, setOffset] = useState(0)
 
@@ -313,6 +316,7 @@ export function IsNotSentence(props: Props) {
 		const removed = slots[index].adjective.trim()
 		onChange(dropEmptySlots(slots.filter((_, i) => i !== index)))
 		setAnnouncement(`Removed ${removed}`)
+		setRemovals((count) => count + 1)
 		// The word that slid into its place (or the blank) takes the caret.
 		requestAnimationFrame(() => inputs()[index]?.focus())
 	}
@@ -327,6 +331,11 @@ export function IsNotSentence(props: Props) {
 			}
 			return
 		}
+		if (event.key === 'Escape' && open) {
+			event.preventDefault()
+			setActive(null)
+			return
+		}
 		if (event.key !== 'Enter') return
 		event.preventDefault()
 		const next = inputs()[index + 1]
@@ -336,7 +345,9 @@ export function IsNotSentence(props: Props) {
 
 	function handleStripTab(event: KeyboardEvent<HTMLDivElement>) {
 		if (active === null) return
-		const target = event.shiftKey ? inputs()[active] : inputs()[active + 1]
+		// Escape and Shift+Tab go back to the word; Tab goes on to the next one.
+		const back = event.key === 'Escape' || event.shiftKey
+		const target = back ? inputs()[active] : inputs()[active + 1]
 		// Past the last word, Tab carries on to whatever follows the form.
 		if (!target) return
 		event.preventDefault()
@@ -453,7 +464,7 @@ export function IsNotSentence(props: Props) {
 						style={{ transform: `translateX(${offset}px)` }}>
 						{activeSlot && (
 							<WordOptions
-								key={active}
+								key={`${active}:${removals}`}
 								slot={activeSlot}
 								removable={active !== lastIndex && activeSlot.adjective.trim() !== ''}
 								disabled={disabled}

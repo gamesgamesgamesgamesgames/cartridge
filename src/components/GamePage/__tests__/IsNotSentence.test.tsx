@@ -2,6 +2,7 @@
 
 // Module imports
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Local imports
@@ -136,6 +137,45 @@ describe('IsNotSentence', () => {
 		expect(document.activeElement).toHaveAccessibleName('Remove clever')
 		fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
 		expect(document.activeElement).toBe(screen.getAllByRole('textbox').at(-1))
+	})
+
+	it('starts the next word\'s options fresh after a Remove, so Tab never lands on Remove again', () => {
+		const tags: IsNotTag[] = [{ adjective: 'witty', direction: 1 }, { adjective: 'clever', direction: 1 }]
+		function Harness() {
+			const [slots, setSlots] = useState(() => withTrailingSlot(tags))
+			return <IsNotSentence name={'Portal 2'} slots={slots} onChange={setSlots} onSubmit={vi.fn()} />
+		}
+		render(<Harness />)
+		const witty = screen.getByDisplayValue('witty')
+		act(() => witty.focus())
+		fireEvent.keyDown(witty, { key: 'Tab' })
+		fireEvent.keyDown(document.activeElement!, { key: 'End' })
+		expect(document.activeElement).toHaveAccessibleName('Remove witty')
+		fireEvent.click(document.activeElement!)
+
+		const clever = screen.getByDisplayValue('clever')
+		act(() => clever.focus())
+		fireEvent.keyDown(clever, { key: 'Tab' })
+		expect(document.activeElement).toHaveTextContent('really')
+	})
+
+	it('Escape in the options goes back to the word, and Escape in the word closes them', () => {
+		renderSentence()
+		const clever = screen.getByDisplayValue('clever')
+		act(() => clever.focus())
+		fireEvent.keyDown(clever, { key: 'Tab' })
+		fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+		expect(document.activeElement).toBe(clever)
+		fireEvent.keyDown(clever, { key: 'Escape' })
+		expect(screen.getByTestId('word-options-row')).toHaveAttribute('data-open', 'false')
+	})
+
+	it('draws the options\' focus ring outside the button in the text colour, clear of the pressed fill', () => {
+		renderSentence()
+		act(() => screen.getByDisplayValue('clever').focus())
+		const pressed = screen.getByRole('button', { name: 'really' })
+		expect(pressed).toHaveClass('focus-visible:outline-foreground', 'focus-visible:outline-offset-1')
+		expect(pressed.parentElement).toHaveClass('gap-1')
 	})
 
 	// Regression: a slot that grew on hover wrapped to the next line, stopped
