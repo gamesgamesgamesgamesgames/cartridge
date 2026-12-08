@@ -127,6 +127,25 @@ export function adjectiveTally(adjective: AdjectiveSummary): string {
 	return parts.join(', ')
 }
 
+/**
+ * How lopsided an adjective's vote is, in a few steps a pill can show:
+ * "tie" when the votes are even, then "slight", "clear" and "strong" as one
+ * side pulls ahead. From lean = |is − isNot| / (is + isNot), which runs from
+ * 0 (split) to 1 (unanimous): below 1/3 is slight, below 2/3 clear, the rest
+ * strong.
+ */
+export type AdjectiveLean = 'tie' | 'slight' | 'clear' | 'strong'
+
+export function adjectiveLean(adjective: Pick<AdjectiveSummary, 'is' | 'isNot'>): AdjectiveLean {
+	const total = adjective.is + adjective.isNot
+	const margin = Math.abs(adjective.is - adjective.isNot)
+	if (margin === 0) return 'tie'
+	// Integer comparisons, so 2–1 sits exactly on the 1/3 line, not beside it.
+	if (margin * 3 < total) return 'slight'
+	if (margin * 3 < total * 2) return 'clear'
+	return 'strong'
+}
+
 // ---------------------------------------------------------------------------
 // Editing is/not tags
 // ---------------------------------------------------------------------------

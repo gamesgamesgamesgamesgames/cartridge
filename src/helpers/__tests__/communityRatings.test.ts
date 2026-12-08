@@ -12,6 +12,7 @@ vi.mock('@/helpers/oauth', () => ({ getClient: () => ({ getSession }) }))
 import { store } from '@/store/store'
 import {
 	adjectiveLabel,
+	adjectiveLean,
 	adjectiveTally,
 	buildIsNotSubject,
 	cleanAdjective,
@@ -163,6 +164,35 @@ describe('is/not adjectives', () => {
 		expect(subject.title).toBe('Celeste')
 		expect(subject.type).toBe('video-game')
 		expect(subject.identifiers).toEqual(expect.arrayContaining([{ key: 'igdb', value: '26226' }]))
+	})
+})
+
+describe('adjectiveLean', () => {
+	it.each([
+		// [is, isNot, step]
+		[1, 1, 'tie'],
+		[4, 4, 'tie'],
+		// Close: lean below 1/3.
+		[5, 4, 'slight'],
+		[4, 5, 'slight'],
+		[11, 9, 'slight'],
+		[9, 11, 'slight'],
+		// Clear: 1/3 up to 2/3. 2–1 is exactly 1/3.
+		[2, 1, 'clear'],
+		[1, 2, 'clear'],
+		[3, 1, 'clear'],
+		[1, 3, 'clear'],
+		// Strong: 2/3 and up. 5–1 is exactly 2/3.
+		[5, 1, 'strong'],
+		[1, 5, 'strong'],
+		[9, 1, 'strong'],
+		// Unanimous, either way.
+		[1, 0, 'strong'],
+		[0, 1, 'strong'],
+		[12, 0, 'strong'],
+		[0, 12, 'strong'],
+	] as const)('%i is, %i isn\'t: %s', (is, isNot, step) => {
+		expect(adjectiveLean({ is, isNot })).toBe(step)
 	})
 })
 

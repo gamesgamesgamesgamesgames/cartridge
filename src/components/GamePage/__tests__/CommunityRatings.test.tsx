@@ -116,6 +116,40 @@ describe('PeopleSay', () => {
 		expect(screen.getByText('not short')).toBeInTheDocument()
 	})
 
+	it('shows how lopsided each vote is, with a neutral pill for a tie', () => {
+		render(<PeopleSay adjectives={{
+			reviewers: 12,
+			adjectives: [
+				{ adjective: 'cozy', is: 12, isNot: 0, direction: 'is' },
+				{ adjective: 'tense', is: 3, isNot: 1, direction: 'is' },
+				{ adjective: 'weird', is: 5, isNot: 4, direction: 'is' },
+				{ adjective: 'long', is: 2, isNot: 2, direction: 'is' },
+				{ adjective: 'easy', is: 4, isNot: 5, direction: 'isNot' },
+				{ adjective: 'short', is: 0, isNot: 6, direction: 'isNot' },
+			],
+		}} />)
+		const pill = (text: string) => screen.getByText(text).closest('li')!
+		expect(pill('cozy')).toHaveAttribute('data-lean', 'strong')
+		expect(pill('cozy')).toHaveClass('bg-primary/30')
+		expect(pill('tense')).toHaveAttribute('data-lean', 'clear')
+		expect(pill('tense')).toHaveClass('bg-primary/15')
+		expect(pill('weird')).toHaveAttribute('data-lean', 'slight')
+		expect(pill('weird')).toHaveClass('bg-primary/5')
+		expect(pill('not easy')).toHaveAttribute('data-lean', 'slight')
+		expect(pill('not short')).toHaveAttribute('data-lean', 'strong')
+		expect(pill('not short')).toHaveClass('bg-muted-foreground/15')
+		// A tie isn't a bright "is" pill: no fill, a dashed outline.
+		expect(pill('long')).toHaveAttribute('data-lean', 'tie')
+		expect(pill('long')).toHaveClass('border-dashed')
+		expect(pill('long').className).not.toMatch(/bg-primary/u)
+		// The text colour is fixed per side; only the fill and border change.
+		for (const text of ['cozy', 'tense', 'weird', 'long']) expect(pill(text)).toHaveClass('text-foreground')
+		for (const text of ['not easy', 'not short']) expect(pill(text)).toHaveClass('text-muted-foreground')
+		// The tally stays in the title and the screen-reader text.
+		expect(pill('tense')).toHaveAttribute('title', '3 say it is, 1 says it isn\'t')
+		expect(pill('tense')).toHaveTextContent('(3 say it is, 1 says it isn\'t)')
+	})
+
 	it('renders nothing without adjectives', () => {
 		const { container } = render(<PeopleSay adjectives={{ adjectives: [], reviewers: 0 }} />)
 		expect(container).toBeEmptyDOMElement()
@@ -252,7 +286,8 @@ describe('CommunityRatings', () => {
 		expect(screen.getAllByRole('textbox')).toHaveLength(2)
 
 		const second = screen.getAllByRole('textbox')[1]
-		fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: '-1' } })
+		act(() => second.focus())
+		fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'not' }))
 		fireEvent.change(second, { target: { value: 'long' } })
 		expect(screen.getAllByRole('textbox')).toHaveLength(3)
 
@@ -290,8 +325,10 @@ describe('CommunityRatings', () => {
 
 		const cozy = await screen.findByDisplayValue('cozy')
 		await waitFor(() => expect(cozy).not.toBeDisabled())
-		fireEvent.change(screen.getAllByRole('combobox', { name: 'Modifier' })[0], { target: { value: '2' } })
+		act(() => cozy.focus())
+		fireEvent.click(within(screen.getByRole('toolbar', { name: 'Options for cozy' })).getByRole('button', { name: 'really' }))
 		fireEvent.change(cozy, { target: { value: 'snug' } })
+		act(() => screen.getByDisplayValue('long').focus())
 		fireEvent.click(screen.getByRole('button', { name: 'Remove long' }))
 
 		await act(async () => {
@@ -453,9 +490,15 @@ describe('CommunityRatings', () => {
 		// The same words are already on their way.
 		expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
 
+		expect(screen.queryByTestId('saved-ink')).not.toBeInTheDocument()
 		await act(async () => {
 			finish()
 		})
 		expect(screen.getByTestId('save-check')).toBeInTheDocument()
+		// The saved words ink once, only with motion allowed, then the ink goes.
+		const ink = screen.getAllByTestId('saved-ink')
+		expect(ink).toHaveLength(1)
+		expect(ink[0].className).toMatch(/opacity-0 motion-safe:animate-\[isnot-ink/u)
+		await waitFor(() => expect(screen.queryByTestId('saved-ink')).not.toBeInTheDocument(), { timeout: 2500 })
 	})
 })

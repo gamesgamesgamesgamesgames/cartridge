@@ -42,6 +42,9 @@ type Props = Readonly<{
 /** The is/not review's key in the tags save queue; it has one record per game. */
 const IS_NOT_KEY = 'isnot'
 
+/** How long the saved-ink sweep stays mounted: its 900ms plus the stagger (at most 720ms). */
+const INK_MS = 1800
+
 function sameTags(a: IsNotTag[], b: IsNotTag[]) {
 	return a.length === b.length
 		&& a.every((tag, i) => tag.adjective === b[i].adjective && tag.direction === b[i].direction)
@@ -57,6 +60,14 @@ export function YourTake(props: Props) {
 	const [savedTags, setSavedTags] = useState<IsNotTag[]>([])
 	const [slots, setSlots] = useState<IsNotTag[]>(() => withTrailingSlot([]))
 	const [submittedTags, setSubmittedTags] = useState<IsNotTag[] | null>(null)
+	// Saves that landed, so the sentence can ink its words once per save. The
+	// ink shows only briefly, so words typed later don't replay it.
+	const [ink, setInk] = useState({ count: 0, on: false })
+	useEffect(() => {
+		if (!ink.on) return
+		const timer = window.setTimeout(() => setInk((current) => ({ ...current, on: false })), INK_MS)
+		return () => window.clearTimeout(timer)
+	}, [ink])
 
 	const reportError = useCallback((error: unknown, message: string, retry: () => void) => {
 		if (error instanceof ScopeError) {
@@ -90,6 +101,7 @@ export function YourTake(props: Props) {
 		{
 			onSaved: (_key, tags) => {
 				setSavedTags(tags)
+				setInk((current) => ({ count: current.count + 1, on: true }))
 				// Tidy the slots only if nothing was typed since this save.
 				setSlots((current) => (sameTags(slotsToTags(current), tags) ? withTrailingSlot(tags) : current))
 				onSaved()
@@ -178,6 +190,7 @@ export function YourTake(props: Props) {
 					slots={slots}
 					disabled={!loaded}
 					onChange={setSlots}
+					saveCount={ink.on ? ink.count : 0}
 					onSubmit={() => {
 						if (dirty) handleSaveTags()
 					}}
