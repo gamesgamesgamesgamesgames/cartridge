@@ -42,7 +42,7 @@ type Props = Readonly<{
 /** The is/not review's key in the tags save queue; it has one record per game. */
 const IS_NOT_KEY = 'isnot'
 
-/** How long the saved-ink sweep stays mounted: its 900ms plus the stagger. */
+/** How long the saved-ink sweep stays mounted: its 900ms plus the stagger (at most 720ms). */
 const INK_MS = 1800
 
 function sameTags(a: IsNotTag[], b: IsNotTag[]) {

@@ -259,7 +259,7 @@ export function IsNotSentence(props: Props) {
 					onBlur={() => onChange(dropEmptySlots(slots))}
 					onKeyDown={(event) => handleKeyDown(event, index)}
 					// Left to right, a beat apart, so the sentence reads as it inks.
-					ink={saveCount > 0 && filled && !last ? { key: saveCount, delay: index * 90 } : undefined}
+					ink={saveCount > 0 && filled && !last ? { key: saveCount, delay: Math.min(index, 8) * 90 } : undefined}
 				/>
 				{!last && filled && (
 					<button
