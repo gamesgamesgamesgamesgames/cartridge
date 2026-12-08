@@ -270,7 +270,7 @@ function AdjectiveSlot(props: Readonly<{
 
 /**
  * The viewer's is/not review as one English list: "Celeste is really tough,
- * heartfelt and not long". The user's words are full strength. The trailing
+ * heartfelt, and not long". The user's words are full strength. The trailing
  * blank and the words around it (", and", the full stop) are dimmed until it
  * has text.
  * Focusing a word opens its options just under it (WordOptions).
