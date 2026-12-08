@@ -157,6 +157,15 @@ describe('IsNotSentence', () => {
 		expect(buttons.find((b) => b.tabIndex === 0)).toHaveTextContent('really')
 	})
 
+	it('fades the options in where they are placed, with no movement', () => {
+		renderSentence()
+		act(() => screen.getByDisplayValue('clever').focus())
+		const options = screen.getByRole('toolbar', { name: 'Options for clever' })
+		expect(options).toHaveClass('motion-safe:animate-[isnot-fade_120ms_ease-out]')
+		// No tw-animate enter (it animates transform), slide, zoom or transform transition.
+		expect(options.className).not.toMatch(/animate-in|slide-in|zoom-in|transition(?!-opacity)/u)
+	})
+
 	it('Shift+Tab from a word goes back into the previous word\'s options', () => {
 		renderSentence()
 		const clever = screen.getByDisplayValue('clever')

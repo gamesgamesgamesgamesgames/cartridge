@@ -158,9 +158,12 @@ function WordOptions(props: Readonly<{
 			data-testid={'word-options'}
 			style={shift ? { transform: `translateX(${shift}px)` } : undefined}
 			className={cn(
-				shift === null ? 'pointer-events-none fixed top-0 left-0 opacity-0' : 'absolute top-full left-0',
+				// Placed while transparent, then faded in where it is: opacity only,
+				// so it never visibly moves. Reduced motion: shown at once.
+				shift === null
+					? 'pointer-events-none fixed top-0 left-0 opacity-0'
+					: 'absolute top-full left-0 motion-safe:animate-[isnot-fade_120ms_ease-out]',
 				'z-20 mt-0.5 flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-xs leading-none font-normal whitespace-nowrap shadow-md',
-				'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150',
 			)}
 			onKeyDown={handleKeyDown}>
 			{MODIFIERS.map((direction, index) => {

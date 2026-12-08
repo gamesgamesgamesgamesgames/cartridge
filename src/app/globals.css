@@ -448,6 +448,12 @@ body {
   100% { transform: scaleX(1); opacity: 0; }
 }
 
+/* Opacity only: the is/not options strip fades in where it's placed, with no
+   movement (tw-animate's enter keyframe animates transform too). */
+@keyframes isnot-fade {
+  from { opacity: 0; }
+}
+
 @keyframes save-check-out {
   0%, 78% { opacity: 1; }
   100%    { opacity: 0; }
