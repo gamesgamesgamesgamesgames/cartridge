@@ -182,6 +182,8 @@ describe('IsNotSentence', () => {
 		const pressed = screen.getByRole('button', { name: 'really' })
 		expect(pressed).toHaveClass('bg-primary', 'focus-visible:ring-foreground', 'focus-visible:ring-inset')
 		expect(pressed.className).not.toMatch(/ring-primary|ring-ring/u)
+		// 24px for a mouse, 32px on touch.
+		expect(pressed).toHaveClass('min-h-6', '[@media(pointer:coarse)]:min-h-8')
 	})
 
 	// Regression: a slot that grew on hover wrapped to the next line, stopped

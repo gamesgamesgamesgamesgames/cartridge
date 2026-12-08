@@ -2,8 +2,7 @@
 
 // Module imports
 import { Trash2 } from 'lucide-react'
-import { flushSync } from 'react-dom'
-import { Fragment, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // Local imports
 import { cn } from '@/lib/utils'
@@ -93,28 +92,39 @@ const FIELD = 'absolute inset-0 size-full min-w-0 border-0 bg-transparent p-0 [f
 function WordOptions(props: Readonly<{
 	slot: IsNotTag
 	removable: boolean
+	/** Step into the strip once it's placed (Shift+Tab from the next word). */
+	enter?: boolean
 	disabled?: boolean
 	onDirection: (direction: Direction) => void
 	onRemove: () => void
 	onEscape: () => void
 }>) {
-	const { slot, removable, disabled, onDirection, onRemove, onEscape } = props
+	const { slot, removable, enter, disabled, onDirection, onRemove, onEscape } = props
 	const ref = useRef<HTMLSpanElement>(null)
 	// Tab lands on the pressed modifier, or the first.
 	const [focusIndex, setFocusIndex] = useState(() => Math.max(0, MODIFIERS.findIndex((d) => d.value === slot.direction)))
 	const adjective = slot.adjective.trim()
 	// Anchored under the word's start; near the right edge it slides left so
-	// it stays inside the sentence's column and the viewport.
-	const [shift, setShift] = useState(0)
+	// it stays inside the sentence's column and the viewport. Measured first
+	// as a transparent fixed box at the viewport's corner, so it never overflows
+	// the page, even for the one layout before it's placed (a mobile browser
+	// would widen the page for that).
+	const [shift, setShift] = useState<number | null>(null)
 	useLayoutEffect(() => {
 		const strip = ref.current
+		const item = strip?.parentElement
 		const column = strip?.closest('p')
-		if (!strip || !column) return
-		const box = strip.getBoundingClientRect()
-		const right = Math.min(column.getBoundingClientRect().right, document.documentElement.clientWidth)
-		const left = Math.max(column.getBoundingClientRect().left, 0)
-		setShift(Math.max(left - box.left, Math.min(0, right - box.right)))
+		if (!strip || !item || !column) return
+		const start = item.getBoundingClientRect().left
+		const bounds = column.getBoundingClientRect()
+		const right = Math.min(bounds.right, document.documentElement.clientWidth)
+		const left = Math.max(bounds.left, 0)
+		setShift(Math.max(left - start, Math.min(0, right - (start + strip.offsetWidth))))
 	}, [removable])
+
+	useEffect(() => {
+		if (enter && shift !== null) ref.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus()
+	}, [enter, shift])
 
 	function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
 		if (event.key === 'Escape') {
@@ -135,9 +145,10 @@ function WordOptions(props: Readonly<{
 		all[next]?.focus()
 	}
 
-	// min-h-6: a 24px target (WCAG 2.5.8). The ring is inset and in the text
-	// colour, so it shows on the pressed fill and never touches a neighbour.
-	const option = 'inline-flex min-h-6 items-center gap-1 rounded px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset'
+	// A 24px target (WCAG 2.5.8), 32px on touch screens. The ring is inset
+	// and in the text colour, so it shows on the pressed fill and never
+	// touches a neighbour.
+	const option = 'inline-flex min-h-6 [@media(pointer:coarse)]:min-h-8 items-center gap-1 rounded px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset'
 
 	return (
 		<span
@@ -147,7 +158,8 @@ function WordOptions(props: Readonly<{
 			data-testid={'word-options'}
 			style={shift ? { transform: `translateX(${shift}px)` } : undefined}
 			className={cn(
-				'absolute top-full left-0 z-20 mt-0.5 flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-xs leading-none font-normal whitespace-nowrap shadow-md',
+				shift === null ? 'pointer-events-none fixed top-0 left-0 opacity-0' : 'absolute top-full left-0',
+				'z-20 mt-0.5 flex items-center gap-0.5 rounded-md border border-border bg-popover p-0.5 text-xs leading-none font-normal whitespace-nowrap shadow-md',
 				'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150',
 			)}
 			onKeyDown={handleKeyDown}>
@@ -278,6 +290,8 @@ export function IsNotSentence(props: Props) {
 	const [removals, setRemovals] = useState(0)
 	// The word whose options are open: the one with focus, in it or its strip.
 	const [active, setActive] = useState<number | null>(null)
+	// The word whose strip takes focus as it opens.
+	const [entering, setEntering] = useState<number | null>(null)
 
 	function inputs() {
 		return [...(sentence.current?.querySelectorAll('input') ?? [])]
@@ -316,9 +330,8 @@ export function IsNotSentence(props: Props) {
 		// goes forward through this one's: open them first, then step in.
 		if (event.key === 'Tab' && event.shiftKey && index > 0) {
 			event.preventDefault()
-			flushSync(() => setActive(index - 1))
-			const items = sentence.current?.querySelectorAll('[data-item]')
-			items?.[index - 1]?.querySelector<HTMLButtonElement>('[role="toolbar"] button[tabindex="0"]')?.focus()
+			setActive(index - 1)
+			setEntering(index - 1)
 			return
 		}
 		if (event.key !== 'Enter') return
@@ -337,7 +350,10 @@ export function IsNotSentence(props: Props) {
 			<span
 				data-item={''}
 				className={'relative whitespace-nowrap'}
-				onFocus={() => setActive(index)}
+				onFocus={() => {
+					setActive(index)
+					setEntering(null)
+				}}
 				onBlur={(event) => {
 					if (!event.currentTarget.contains(event.relatedTarget)) setActive((current) => (current === index ? null : current))
 				}}>
@@ -362,6 +378,7 @@ export function IsNotSentence(props: Props) {
 					key={removals}
 					slot={slot}
 					removable={!last && filled}
+					enter={entering === index}
 					disabled={disabled}
 					onDirection={(direction) => setDirection(index, direction)}
 					onRemove={() => remove(index)}
