@@ -453,9 +453,15 @@ describe('CommunityRatings', () => {
 		// The same words are already on their way.
 		expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
 
+		expect(screen.queryByTestId('saved-ink')).not.toBeInTheDocument()
 		await act(async () => {
 			finish()
 		})
 		expect(screen.getByTestId('save-check')).toBeInTheDocument()
+		// The saved words ink once, only with motion allowed, then the ink goes.
+		const ink = screen.getAllByTestId('saved-ink')
+		expect(ink).toHaveLength(1)
+		expect(ink[0].className).toMatch(/opacity-0 motion-safe:animate-\[isnot-ink/u)
+		await waitFor(() => expect(screen.queryByTestId('saved-ink')).not.toBeInTheDocument(), { timeout: 2500 })
 	})
 })

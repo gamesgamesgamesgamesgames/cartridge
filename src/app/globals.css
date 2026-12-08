@@ -440,6 +440,14 @@ body {
   100% { transform: scale(1.9); opacity: 0; }
 }
 
+/* An is/not review saving: the wordmark's colours run along each word's
+   underline, then fade (HAP-687). */
+@keyframes isnot-ink {
+  0%   { transform: scaleX(0); opacity: 1; }
+  45%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
 @keyframes save-check-out {
   0%, 78% { opacity: 1; }
   100%    { opacity: 0; }

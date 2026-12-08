@@ -27,6 +27,11 @@ type Props = Readonly<{
 	onChange: (slots: IsNotTag[]) => void
 	/** Enter in an empty slot: save the review. */
 	onSubmit: () => void
+	/**
+	 * Goes up by one each time the review saves. Each change runs the ink
+	 * across the saved words' underlines once.
+	 */
+	saveCount?: number
 }>
 
 const LONGEST_HINT = GAME_ADJECTIVES.reduce((a, b) => (b.length > a.length ? b : a))
@@ -152,8 +157,10 @@ function AdjectiveSlot(props: Readonly<{
 	onChange: (adjective: string) => void
 	onBlur: () => void
 	onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void
+	/** Run the saved-ink sweep, keyed so each save replays it, after `delay` ms. */
+	ink?: Readonly<{ key: number; delay: number }>
 }>) {
-	const { value, label, withHint, disabled, onChange, onBlur, onKeyDown } = props
+	const { value, label, withHint, disabled, onChange, onBlur, onKeyDown, ink } = props
 	const [focused, setFocused] = useState(false)
 	const hint = useCyclingPlaceholder(GAME_ADJECTIVES, !withHint || focused || value !== '')
 
@@ -188,6 +195,17 @@ function AdjectiveSlot(props: Readonly<{
 				onFocus={() => setFocused(true)}
 				onKeyDown={onKeyDown}
 			/>
+			{ink && (
+				// On save, the wordmark's colours run along the underline and fade:
+				// the words are signed into the sentence. Out of flow, and only
+				// with motion allowed; the save check says the same thing plainly.
+				<span
+					key={ink.key}
+					aria-hidden={'true'}
+					data-testid={'saved-ink'}
+					className={'pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left rounded-full bg-linear-to-r from-chart-1 via-chart-2 to-chart-3 opacity-0 motion-safe:animate-[isnot-ink_900ms_cubic-bezier(0.16,1,0.3,1)_both]'}
+					style={{ animationDelay: `${ink.delay}ms` }} />
+			)}
 		</InlineSlot>
 	)
 }
@@ -199,7 +217,7 @@ function AdjectiveSlot(props: Readonly<{
  * has text, so the sentence that would be submitted reads on its own.
  */
 export function IsNotSentence(props: Props) {
-	const { name, slots, disabled, onChange, onSubmit } = props
+	const { name, slots, disabled, onChange, onSubmit, saveCount = 0 } = props
 	const lastIndex = slots.length - 1
 	// Filled items are punctuated as a list of their own; the blank after them
 	// is a pending extra item.
@@ -240,6 +258,8 @@ export function IsNotSentence(props: Props) {
 					onChange={(adjective) => update(index, { adjective })}
 					onBlur={() => onChange(dropEmptySlots(slots))}
 					onKeyDown={(event) => handleKeyDown(event, index)}
+					// Left to right, a beat apart, so the sentence reads as it inks.
+					ink={saveCount > 0 && filled && !last ? { key: saveCount, delay: index * 90 } : undefined}
 				/>
 				{!last && filled && (
 					<button
@@ -289,7 +309,12 @@ export function IsNotSentence(props: Props) {
 						{comma}
 						{/* The break point before "and", outside the no-wrap span. */}
 						{pending && pendingJoiner ? ' ' : null}
-						<span className={cn(pending && 'whitespace-nowrap')}>
+						<span
+							className={cn(
+								pending && 'whitespace-nowrap',
+								// A new blank (a new slot opening up as you type) fades in.
+								pending && 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
+							)}>
 							{joiner}
 							{item(slot, index, after)}
 						</span>
