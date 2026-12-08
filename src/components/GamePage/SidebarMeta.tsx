@@ -232,17 +232,21 @@ export function SidebarMeta(props: Props) {
 			{Boolean(multiplayerGroups.length) && (
 				<div>
 					<Header className={'mb-4 text-base md:text-sm'} level={5}>{'Multiplayer'}</Header>
-					<ul className={'flex flex-col gap-3'}>
+					<ul className={'flex flex-col gap-4'}>
 						{multiplayerGroups.map(group => (
 							<li
-								key={group.platforms.join('|') + group.features.join('|')}
-								className={'flex flex-col gap-0.5 text-sm'}>
+								key={group.features.join('|')}
+								className={'flex flex-col gap-1'}>
 								{Boolean(group.platforms.length) && (
-									<span className={'font-medium'}>{group.platforms.join(', ')}</span>
+									<p className={'text-base font-semibold text-foreground'}>
+										{group.platforms.join(', ')}
+									</p>
 								)}
-								<span className={'text-xs text-muted-foreground'}>
-									{group.features.join(' · ')}
-								</span>
+								<ul className={'flex flex-col text-sm leading-snug text-muted-foreground'}>
+									{group.features.map(feature => (
+										<li key={feature}>{feature}</li>
+									))}
+								</ul>
 							</li>
 						))}
 					</ul>
