@@ -2,18 +2,16 @@ import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { CompanyPageContent } from '@/components/CompanyPage/CompanyPageContent'
+import { CATALOGUE_DID } from '@/helpers/gameRoute'
 import { getOrgByRkey } from '@/helpers/getOrgByUri'
 
 type Props = Readonly<{
 	params: Promise<{ id: string }>
 }>
 
-const HAPPYVIEW_URL = process.env.NEXT_PUBLIC_HAPPYVIEW_URL!
-const SERVICE_DID = `did:web:${new URL(HAPPYVIEW_URL).hostname}`
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
 	const { id } = await props.params
-	const org = await getOrgByRkey(SERVICE_DID, id)
+	const org = await getOrgByRkey(CATALOGUE_DID, id)
 
 	if (!org) return {}
 
@@ -29,7 +27,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function CompanyPage(props: Props) {
 	const { id } = await props.params
-	const org = await getOrgByRkey(SERVICE_DID, id)
+	const org = await getOrgByRkey(CATALOGUE_DID, id)
 
 	if (!org) notFound()
 
