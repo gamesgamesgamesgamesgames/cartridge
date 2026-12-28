@@ -35,6 +35,19 @@ describe('AgeRatingBadge', () => {
 		render(<AgeRatingBadge organization={'usk'} rating={'12'} src={'/images/age-ratings/usk/usk_12.svg'} />)
 
 		expect(screen.getByRole('button')).toBeDefined()
-		expect(screen.getByAltText('USK USK 12')).toBeDefined()
+		expect(screen.getByAltText('USK 12')).toBeDefined()
+	})
+
+	it.each([
+		['pegi', 'Twelve', 'PEGI 12'],
+		['cero', 'A', 'CERO A'],
+		['esrb', 'E', 'ESRB Everyone'],
+		['classInd', 'L', 'ClassInd Livre'],
+		['usk', '99', 'USK 99'],
+		['nope', 'X', 'nope X'],
+	])('names the board once in the alt text for %s %s', (organization, rating, alt) => {
+		render(<AgeRatingBadge organization={organization} rating={rating} src={'/badge.svg'} />)
+
+		expect(screen.getByAltText(alt)).toBeDefined()
 	})
 })

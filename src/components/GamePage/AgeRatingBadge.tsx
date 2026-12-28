@@ -319,8 +319,9 @@ export function AgeRatingBadge({ organization, rating, src }: Props) {
 	const orgInfo = AGE_RATING_INFO[organization]
 	const ratingInfo = getAgeRatingInfo(organization, rating)
 
+	const ratingLabel = ratingInfo?.label ?? rating
 	const label = orgInfo
-		? `${orgInfo.name} ${ratingInfo?.label ?? rating}`
+		? ratingLabel.startsWith(`${orgInfo.name} `) ? ratingLabel : `${orgInfo.name} ${ratingLabel}`
 		: `${organization} ${rating}`
 
 	if (!ratingInfo) {
