@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { CopyableValue } from '@/components/GamePage/CopyableValue'
 import { Header } from '@/components/Header/Header'
 import { formatMultiplayerModes } from '@/helpers/formatMultiplayerModes'
+import { groupWebsites, type WebsiteType } from '@/helpers/groupWebsites'
 import { type GameRecord } from '@/typedefs/GameRecord'
 import {
 	type CompanyRole,
@@ -30,7 +31,7 @@ const EXTERNAL_ID_LABELS: Record<string, string> = {
 	googlePlay: 'Google Play',
 }
 
-const WEBSITE_TYPE_LABELS: Record<string, string> = {
+const WEBSITE_TYPE_LABELS: Record<WebsiteType, string> = {
 	official: 'Official Website',
 	wiki: 'Wiki',
 	steam: 'Steam',
@@ -50,16 +51,14 @@ const WEBSITE_TYPE_LABELS: Record<string, string> = {
 	playstation: 'PlayStation',
 	nintendo: 'Nintendo',
 	meta: 'Meta',
+	appleAppStore: 'App Store',
+	googlePlay: 'Google Play',
 	other: 'Other',
 }
 
-const STORE_TYPES = new Set([
-	'steam', 'gog', 'epicGames', 'itchIo', 'xbox', 'playstation', 'nintendo', 'meta',
-])
-
-const SOCIAL_TYPES = new Set([
-	'twitter', 'instagram', 'youtube', 'twitch', 'discord', 'reddit', 'facebook', 'bluesky',
-])
+function getWebsiteLabel(type: string): string {
+	return WEBSITE_TYPE_LABELS[type as WebsiteType] ?? type
+}
 
 function getCompanyRoleLabel(role: CompanyRole): string {
 	return COMPANY_ROLE_LABELS[role] ?? role
@@ -76,11 +75,7 @@ export function SidebarMeta(props: Props) {
 	const websites = gameRecord.websites ?? []
 	const multiplayerGroups = formatMultiplayerModes(gameRecord.multiplayerModes, gameRecord.releases)
 
-	const stores = websites.filter((w) => STORE_TYPES.has(w.type ?? ''))
-	const socials = websites.filter((w) => SOCIAL_TYPES.has(w.type ?? ''))
-	const otherLinks = websites.filter(
-		(w) => !STORE_TYPES.has(w.type ?? '') && !SOCIAL_TYPES.has(w.type ?? ''),
-	)
+	const { stores, links: otherLinks, socials } = groupWebsites(websites)
 
 	const hasExternalIds = externalIds && Object.entries(externalIds).some(([k, v]) => k !== '$type' && v != null)
 
@@ -134,7 +129,7 @@ export function SidebarMeta(props: Props) {
 								target={'_blank'}
 								rel={'noopener noreferrer'}
 								className={'flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm transition-colors hover:border-primary/40 hover:bg-accent'}>
-								<span>{WEBSITE_TYPE_LABELS[website.type ?? 'other'] ?? website.type}</span>
+								<span>{getWebsiteLabel(website.type)}</span>
 								<span className={'text-primary transition-transform group-hover:translate-x-0.5'}>{'→'}</span>
 							</a>
 						))}
@@ -154,7 +149,7 @@ export function SidebarMeta(props: Props) {
 								target={'_blank'}
 								rel={'noopener noreferrer'}
 								className={'text-sm text-primary underline hover:no-underline'}>
-								{WEBSITE_TYPE_LABELS[website.type ?? 'other'] ?? website.type}
+								{getWebsiteLabel(website.type)}
 							</a>
 						))}
 					</div>
@@ -173,7 +168,7 @@ export function SidebarMeta(props: Props) {
 								target={'_blank'}
 								rel={'noopener noreferrer'}
 								className={'rounded-md border border-border bg-card px-2.5 py-1 text-xs transition-colors hover:bg-accent'}>
-								{WEBSITE_TYPE_LABELS[website.type ?? 'other'] ?? website.type}
+								{getWebsiteLabel(website.type)}
 							</a>
 						))}
 					</div>
