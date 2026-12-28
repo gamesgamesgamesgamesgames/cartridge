@@ -32,6 +32,7 @@ import { ScreenshotGallery } from '@/components/GamePage/ScreenshotGallery'
 import { SidebarMeta } from '@/components/GamePage/SidebarMeta'
 import { SimilarGames } from '@/components/GamePage/SimilarGames'
 import { TrailerSection } from '@/components/GamePage/TrailerSection'
+import { getAgeRatingImageFile } from '@/constants/AGE_RATING_IMAGES'
 import { GAME_APPLICATION_TYPES } from '@/constants/GAME_APPLICATION_TYPES'
 import { GAME_GENRES } from '@/constants/GAME_GENRES'
 import { GAME_MODES } from '@/constants/GAME_MODES'
@@ -54,39 +55,9 @@ type CollectionWithGames = {
 	games: GameFeedGame[]
 }
 
-const AGE_RATING_ORG_DIRS: Record<string, string> = {
-	esrb: 'esrb',
-	pegi: 'pegi',
-	cero: 'cero',
-	usk: 'usk',
-	grac: 'grac',
-	classInd: 'class_ind',
-	acb: 'acb',
-}
-
-const AGE_RATING_FILE_SUFFIXES: Record<string, Record<string, string>> = {
-	pegi: { Three: '3', Seven: '7', Twelve: '12', Sixteen: '16', Eighteen: '18' },
-	esrb: { RP: 'rp', EC: 'ec', E: 'e', E10: 'e10', T: 't', M: 'm', AO: 'ao' },
-	cero: { A: 'a', B: 'b', C: 'c', D: 'd', Z: 'z' },
-	usk: { Zero: '0', Six: '6', Twelve: '12', Sixteen: '16', Eighteen: '18' },
-	grac: { All: 'all', Twelve: '12', Fifteen: '15', Nineteen: '19' },
-	classInd: {
-		L: 'l',
-		Ten: '10',
-		Twelve: '12',
-		Fourteen: '14',
-		Sixteen: '16',
-		Eighteen: '18',
-	},
-	acb: { G: 'g', PG: 'pg', M: 'm', MA15: 'ma_15', R18: 'r_18' },
-}
-
 function ageRatingImagePath(rating: AgeRating): string | null {
-	const dir = AGE_RATING_ORG_DIRS[rating.organization]
-	if (!dir) return null
-	const suffix = AGE_RATING_FILE_SUFFIXES[rating.organization]?.[rating.rating]
-	if (!suffix) return null
-	return `/images/age-ratings/${dir}/${dir}_${suffix}.svg`
+	const file = getAgeRatingImageFile(rating)
+	return file ? `/images/age-ratings/${file}` : null
 }
 
 function formatHours(seconds: number): string {
