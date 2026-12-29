@@ -292,6 +292,23 @@ const AGE_RATING_INFO: Record<string, OrgInfo> = {
 	},
 }
 
+// The IGDB sync writes USK and ClassInd ratings as numbers; the info above is keyed by words.
+const RATING_WORDS: Readonly<Record<string, string>> = {
+	'0': 'Zero',
+	'6': 'Six',
+	'10': 'Ten',
+	'12': 'Twelve',
+	'14': 'Fourteen',
+	'16': 'Sixteen',
+	'18': 'Eighteen',
+}
+
+export function getAgeRatingInfo(organization: string, rating: string): RatingInfo | undefined {
+	const ratings = AGE_RATING_INFO[organization]?.ratings
+
+	return ratings?.[rating] ?? ratings?.[RATING_WORDS[rating] ?? '']
+}
+
 type Props = {
 	organization: string
 	rating: string
@@ -300,10 +317,11 @@ type Props = {
 
 export function AgeRatingBadge({ organization, rating, src }: Props) {
 	const orgInfo = AGE_RATING_INFO[organization]
-	const ratingInfo = orgInfo?.ratings[rating]
+	const ratingInfo = getAgeRatingInfo(organization, rating)
 
+	const ratingLabel = ratingInfo?.label ?? rating
 	const label = orgInfo
-		? `${orgInfo.name} ${ratingInfo?.label ?? rating}`
+		? ratingLabel.startsWith(`${orgInfo.name} `) ? ratingLabel : `${orgInfo.name} ${ratingLabel}`
 		: `${organization} ${rating}`
 
 	if (!ratingInfo) {
