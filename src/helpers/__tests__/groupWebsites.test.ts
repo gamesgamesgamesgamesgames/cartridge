@@ -97,6 +97,38 @@ describe('groupWebsites', () => {
 		])
 	})
 
+	it('names duplicates by their listing title instead of their region', () => {
+		const { stores } = groupWebsites([
+			{ type: 'appleAppStore', url: 'https://apps.apple.com/us/app/balatro/id6502451661', title: 'Balatro+' },
+			{ type: 'appleAppStore', url: 'https://apps.apple.com/app/id6502453075', title: 'Balatro' },
+			{ type: 'steam', url: 'https://store.steampowered.com/app/2379780', title: 'Balatro' },
+		])
+
+		expect(stores.map(store => [store.type, store.listingTitle, store.region])).toEqual([
+			['steam', undefined, undefined],
+			['appleAppStore', 'Balatro+', undefined],
+			['appleAppStore', 'Balatro', undefined],
+		])
+	})
+
+	it('falls back to the region when a duplicate has no title or shares it', () => {
+		const { stores } = groupWebsites([
+			{ type: 'appleAppStore', url: 'https://apps.apple.com/us/app/a/id1', title: 'A' },
+			{ type: 'appleAppStore', url: 'https://apps.apple.com/gb/app/a/id1', title: 'A' },
+			{ type: 'appleAppStore', url: 'https://apps.apple.com/de/app/a-plus/id2', title: 'A+' },
+			{ type: 'googlePlay', url: 'https://play.google.com/store/apps/details?id=a&gl=US' },
+			{ type: 'googlePlay', url: 'https://play.google.com/store/apps/details?id=a&gl=DE' },
+		])
+
+		expect(stores.map(store => [store.listingTitle, store.region])).toEqual([
+			[undefined, 'United States'],
+			[undefined, 'United Kingdom'],
+			['A+', undefined],
+			[undefined, 'United States'],
+			[undefined, 'Germany'],
+		])
+	})
+
 	it('puts the official website first and other links last', () => {
 		const { links } = groupWebsites(balatro)
 

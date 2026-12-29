@@ -34,6 +34,7 @@ export type WebsiteType = StoreType | SocialType | LinkType
 
 export type ResolvedWebsite = Omit<Website, 'type'> & {
 	type: WebsiteType | (string & {})
+	listingTitle?: string
 	region?: string
 }
 
@@ -133,13 +134,24 @@ export function groupWebsites(websites: readonly Website[]): GroupedWebsites {
 	stores.sort((a, b) => STORE_TYPES.indexOf(a.type as StoreType) - STORE_TYPES.indexOf(b.type as StoreType))
 
 	for (const store of stores) {
-		const hasDuplicates = stores.some(other => other !== store && other.type === store.type)
-		const region = hasDuplicates ? getStoreRegion(store.type, store.url) : null
+		const duplicates = stores.filter(other => other !== store && other.type === store.type)
+
+		if (duplicates.length === 0) {
+			continue
+		}
+
+		if (store.title && !duplicates.some(other => other.title === store.title)) {
+			store.listingTitle = store.title
+			continue
+		}
+
+		const region = getStoreRegion(store.type, store.url)
 
 		if (region) {
 			store.region = region
 		}
 	}
+
 	links.sort((a, b) => linkRank(a.type) - linkRank(b.type))
 
 	return { stores, links, socials }
