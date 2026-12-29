@@ -131,7 +131,7 @@ export function SidebarMeta(props: Props) {
 								className={'flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm transition-colors hover:border-primary/40 hover:bg-accent'}>
 								<span>
 									{getWebsiteLabel(website.type)}
-									{website.region && ` (${website.region})`}
+									{website.listingTitle ? `: ${website.listingTitle}` : website.region && ` (${website.region})`}
 								</span>
 								<span className={'text-primary transition-transform group-hover:translate-x-0.5'}>{'→'}</span>
 							</a>
