@@ -34,6 +34,7 @@ export type WebsiteType = StoreType | SocialType | LinkType
 
 export type ResolvedWebsite = Omit<Website, 'type'> & {
 	type: WebsiteType | (string & {})
+	region?: string
 }
 
 export type GroupedWebsites = {
@@ -53,12 +54,46 @@ function includes<T extends string>(list: readonly T[], value: string): value is
 	return (list as readonly string[]).includes(value)
 }
 
-function hostOf(url: string): string | null {
+function parseUrl(url: string): URL | null {
 	try {
-		return new URL(url).hostname.toLowerCase()
+		return new URL(url)
 	} catch {
 		return null
 	}
+}
+
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region' })
+
+function regionName(code: string | null | undefined): string | null {
+	if (!code || !/^[a-z]{2}$/i.test(code)) {
+		return null
+	}
+
+	try {
+		const name = REGION_NAMES.of(code.toUpperCase())
+		return name && name !== code.toUpperCase() ? name : null
+	} catch {
+		return null
+	}
+}
+
+export function getStoreRegion(type: string, url: string): string | null {
+	const parsed = parseUrl(url)
+
+	if (!parsed) {
+		return null
+	}
+
+	if (type === 'appleAppStore') {
+		return regionName(parsed.pathname.split('/')[1])
+	}
+
+	if (type === 'googlePlay') {
+		const languageRegion = parsed.searchParams.get('hl')?.split(/[-_]/)[1]
+		return regionName(parsed.searchParams.get('gl') ?? languageRegion)
+	}
+
+	return null
 }
 
 export function resolveWebsiteType(website: Website): ResolvedWebsite['type'] {
@@ -68,7 +103,7 @@ export function resolveWebsiteType(website: Website): ResolvedWebsite['type'] {
 		return type
 	}
 
-	const host = hostOf(website.url)
+	const host = parseUrl(website.url)?.hostname.toLowerCase()
 
 	return (host && STORE_HOSTS[host]) || type
 }
@@ -87,9 +122,7 @@ export function groupWebsites(websites: readonly Website[]): GroupedWebsites {
 		const resolved: ResolvedWebsite = { ...website, type: resolveWebsiteType(website) }
 
 		if (includes(STORE_TYPES, resolved.type)) {
-			if (!stores.some(store => store.type === resolved.type)) {
-				stores.push(resolved)
-			}
+			stores.push(resolved)
 		} else if (includes(SOCIAL_TYPES, resolved.type)) {
 			socials.push(resolved)
 		} else {
@@ -98,6 +131,15 @@ export function groupWebsites(websites: readonly Website[]): GroupedWebsites {
 	}
 
 	stores.sort((a, b) => STORE_TYPES.indexOf(a.type as StoreType) - STORE_TYPES.indexOf(b.type as StoreType))
+
+	for (const store of stores) {
+		const hasDuplicates = stores.some(other => other !== store && other.type === store.type)
+		const region = hasDuplicates ? getStoreRegion(store.type, store.url) : null
+
+		if (region) {
+			store.region = region
+		}
+	}
 	links.sort((a, b) => linkRank(a.type) - linkRank(b.type))
 
 	return { stores, links, socials }

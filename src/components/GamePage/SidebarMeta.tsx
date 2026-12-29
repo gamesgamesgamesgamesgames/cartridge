@@ -51,8 +51,8 @@ const WEBSITE_TYPE_LABELS: Record<WebsiteType, string> = {
 	playstation: 'PlayStation',
 	nintendo: 'Nintendo',
 	meta: 'Meta',
-	appleAppStore: 'App Store',
-	googlePlay: 'Google Play',
+	appleAppStore: 'Apple App Store',
+	googlePlay: 'Google Play Store',
 	other: 'Other',
 }
 
@@ -129,7 +129,10 @@ export function SidebarMeta(props: Props) {
 								target={'_blank'}
 								rel={'noopener noreferrer'}
 								className={'flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm transition-colors hover:border-primary/40 hover:bg-accent'}>
-								<span>{getWebsiteLabel(website.type)}</span>
+								<span>
+									{getWebsiteLabel(website.type)}
+									{website.region && ` (${website.region})`}
+								</span>
 								<span className={'text-primary transition-transform group-hover:translate-x-0.5'}>{'→'}</span>
 							</a>
 						))}

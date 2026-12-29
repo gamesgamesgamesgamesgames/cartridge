@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { groupWebsites, resolveWebsiteType } from '@/helpers/groupWebsites'
+import { getStoreRegion, groupWebsites, resolveWebsiteType } from '@/helpers/groupWebsites'
 import { type Website } from '@/helpers/lexicons/games/gamesgamesgamesgames/defs.defs'
 
 function site(type: string | undefined, url: string): Website {
@@ -27,6 +27,24 @@ describe('resolveWebsiteType', () => {
 	})
 })
 
+describe('getStoreRegion', () => {
+	it('reads the country from an App Store path', () => {
+		expect(getStoreRegion('appleAppStore', 'https://apps.apple.com/gb/app/balatro/id1')).toBe('United Kingdom')
+		expect(getStoreRegion('appleAppStore', 'https://apps.apple.com/app/id1')).toBeNull()
+	})
+
+	it('reads the country from Google Play gl, then hl', () => {
+		expect(getStoreRegion('googlePlay', 'https://play.google.com/store/apps/details?id=a&gl=de')).toBe('Germany')
+		expect(getStoreRegion('googlePlay', 'https://play.google.com/store/apps/details?id=a&hl=en_GB')).toBe('United Kingdom')
+		expect(getStoreRegion('googlePlay', 'https://play.google.com/store/apps/details?id=a&hl=en')).toBeNull()
+	})
+
+	it('ignores codes that are not countries and other stores', () => {
+		expect(getStoreRegion('appleAppStore', 'https://apps.apple.com/xx/app/a/id1')).toBeNull()
+		expect(getStoreRegion('steam', 'https://store.steampowered.com/app/1?cc=us')).toBeNull()
+	})
+})
+
 describe('groupWebsites', () => {
 	const balatro = [
 		site('other', 'https://play.google.com/store/apps/details?id=com.playstack.balatro.android'),
@@ -44,11 +62,39 @@ describe('groupWebsites', () => {
 		site('official', 'https://www.playbalatro.com/'),
 	]
 
-	it('puts mobile stores in stores, once per store, in a fixed order', () => {
+	it('puts mobile stores in stores in a fixed order, keeping every link', () => {
 		const { stores } = groupWebsites(balatro)
 
-		expect(types(stores)).toEqual(['steam', 'playstation', 'xbox', 'nintendo', 'appleAppStore', 'googlePlay'])
-		expect(stores.find(store => store.type === 'appleAppStore')?.url).toBe('https://apps.apple.com/us/app/balatro/id6502451661')
+		expect(types(stores)).toEqual(['steam', 'playstation', 'xbox', 'nintendo', 'appleAppStore', 'appleAppStore', 'googlePlay'])
+		expect(stores.filter(store => store.type === 'appleAppStore').map(store => store.url)).toEqual([
+			'https://apps.apple.com/us/app/balatro/id6502451661',
+			'https://apps.apple.com/app/id6502453075',
+		])
+	})
+
+	it('names the region only on stores with more than one link', () => {
+		const { stores } = groupWebsites([
+			site('other', 'https://apps.apple.com/us/app/a/id1'),
+			site('other', 'https://apps.apple.com/gb/app/a/id1'),
+			site('other', 'https://play.google.com/store/apps/details?id=a&gl=US'),
+			site('steam', 'https://store.steampowered.com/app/1'),
+		])
+
+		expect(stores.map(store => [store.type, store.region])).toEqual([
+			['steam', undefined],
+			['appleAppStore', 'United States'],
+			['appleAppStore', 'United Kingdom'],
+			['googlePlay', undefined],
+		])
+	})
+
+	it('leaves the region off a duplicate whose URL has none', () => {
+		const { stores } = groupWebsites(balatro)
+
+		expect(stores.filter(store => store.type === 'appleAppStore').map(store => store.region)).toEqual([
+			'United States',
+			undefined,
+		])
 	})
 
 	it('puts the official website first and other links last', () => {
