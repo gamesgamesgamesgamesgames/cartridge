@@ -115,14 +115,13 @@ export default async function GameOGImage({
 				</div>
 			)}
 
-			{/* Game info — relative container */}
+			{/* Game info */}
 			<div
 				style={{
 					display: 'flex',
 					flex: 1,
-					position: 'relative',
+					minWidth: 0,
 					height: '100%',
-					overflow: 'hidden',
 				}}>
 				{/* Title + summary — full height, centered */}
 				<div
@@ -130,8 +129,7 @@ export default async function GameOGImage({
 						display: 'flex',
 						flexDirection: 'column',
 						justifyContent: 'center',
-						// width: '100%',
-						// height: '100%',
+						width: '100%',
 						gap: 16,
 					}}>
 					{(() => {
@@ -154,7 +152,7 @@ export default async function GameOGImage({
 							)
 						}
 						return (
-							<div style={{ ...titleStyle, lineClamp: 3, overflow: 'hidden' }}>
+							<div style={{ ...titleStyle, display: 'block', lineClamp: 3 }}>
 								{name}
 							</div>
 						)
@@ -163,11 +161,11 @@ export default async function GameOGImage({
 					{game?.summary && (
 						<div
 							style={{
+								display: 'block',
 								fontSize: 32,
 								fontFamily: 'Readex Pro',
 								color: '#a0a0b8',
 								lineClamp: 3,
-								overflow: 'hidden',
 								lineHeight: 1.3,
 							}}>
 							{game.summary.length > 200
@@ -211,7 +209,9 @@ export default async function GameOGImage({
 								fontSize: 28,
 								fontWeight: 700,
 								color: 'transparent',
+								flexShrink: 0,
 								marginLeft: 'auto',
+								whiteSpace: 'nowrap',
 							}}>
 							Cartridge
 						</div>
